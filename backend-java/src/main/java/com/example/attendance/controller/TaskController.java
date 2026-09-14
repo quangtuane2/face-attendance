@@ -177,12 +177,22 @@ public class TaskController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    /** DELETE /api/tasks/{id} */
+    /** DELETE /api/tasks/{id} – Soft delete: chuyển sang CANCELLED thay vì xóa khỏi DB */
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         return taskRepository.findById(id).map(task -> {
+            task.setStatus(Task.TaskStatus.CANCELLED);
+            taskRepository.save(task);
+            return ResponseEntity.ok(Map.of("message", "Đã hủy công việc (dữ liệu vẫn được lưu)"));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    /** DELETE /api/tasks/{id}/hard – Xóa hoàn toàn khỏi DB (chỉ dùng khi thực sự cần) */
+    @DeleteMapping("/{id}/hard")
+    public ResponseEntity<?> hardDelete(@PathVariable Long id) {
+        return taskRepository.findById(id).map(task -> {
             taskRepository.delete(task);
-            return ResponseEntity.ok(Map.of("message", "Đã xóa task thành công"));
+            return ResponseEntity.ok(Map.of("message", "Đã xóa hoàn toàn task"));
         }).orElse(ResponseEntity.notFound().build());
     }
 

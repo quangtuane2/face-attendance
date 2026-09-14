@@ -46,6 +46,39 @@ export default function MeetingRoomPage() {
       })
   }, [id])
 
+  // Kiểm tra trạng thái – chặn vào phòng nếu đã kết thúc/hủy
+  if (!loading && meeting && (meeting.status === 'ENDED' || meeting.status === 'CANCELLED')) {
+    const isEnded = meeting.status === 'ENDED'
+    return (
+      <div style={{
+        height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        background: '#0f172a', color: '#fff', flexDirection: 'column', gap: 20, textAlign: 'center',
+        padding: 24,
+      }}>
+        <div style={{ fontSize: 64 }}>{isEnded ? '✅' : '❌'}</div>
+        <div>
+          <div style={{ fontSize: 22, fontWeight: 700, marginBottom: 8 }}>
+            {isEnded ? 'Cuộc họp đã kết thúc' : 'Cuộc họp đã bị hủy'}
+          </div>
+          <div style={{ color: '#94a3b8', fontSize: 15, marginBottom: 4 }}>{meeting.title}</div>
+          <div style={{ color: '#64748b', fontSize: 13 }}>
+            Không thể vào phòng họp này nữa
+          </div>
+        </div>
+        <button
+          onClick={() => navigate('/meetings')}
+          style={{
+            background: '#6366f1', color: '#fff', border: 'none', borderRadius: 10,
+            padding: '12px 28px', cursor: 'pointer', fontWeight: 700, fontSize: 15,
+          }}
+        >
+          ← Quay lại danh sách cuộc họp
+        </button>
+      </div>
+    )
+  }
+
+
   // Tải Jitsi script và khởi tạo phòng họp
   useEffect(() => {
     if (!meeting || !jitsiRef.current) return

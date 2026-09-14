@@ -11,6 +11,7 @@ import TasksPage          from './pages/TasksPage'
 import UsersPage          from './pages/UsersPage'
 import MeetingsPage       from './pages/MeetingsPage'
 import MeetingRoomPage    from './pages/MeetingRoomPage'
+import KpiPage            from './pages/KpiPage'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 type Role = 'ADMIN' | 'TRUONG_PHONG' | 'PHO_PHONG' | 'CHUYEN_VIEN'
@@ -89,6 +90,10 @@ function AppShell({ children }: { children: React.ReactNode }) {
     },
     {
       to: '/meetings', label: 'Cuộc họp', icon: '📅', section: 'CÔNG VIỆC',
+      roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG', 'CHUYEN_VIEN'] as Role[],
+    },
+    {
+      to: '/kpi', label: 'KPI & Đánh giá', icon: '🏆', section: 'CÔNG VIỆC',
       roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG', 'CHUYEN_VIEN'] as Role[],
     },
     // HỆ THỐNG – chỉ ADMIN
@@ -228,6 +233,11 @@ export default function App() {
       <Route path="/meetings/:id/room" element={
         <ProtectedRoute noShell>
           <MeetingRoomPage />
+        </ProtectedRoute>
+      } />
+      <Route path="/kpi" element={
+        <ProtectedRoute>
+          <KpiPage />
         </ProtectedRoute>
       } />
     </Routes>

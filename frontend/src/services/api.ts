@@ -175,3 +175,31 @@ export const meetingApi = {
   removeParticipant: (meetingId: number, empId: number) =>
     api.delete(`/meetings/${meetingId}/participants/${empId}`),
 }
+
+// KPI
+export const kpiApi = {
+  // Periods
+  getPeriods: () => api.get('/kpi/periods'),
+  createPeriod: (data: any) => api.post('/kpi/periods', data),
+  updatePeriodStatus: (id: number, status: string) =>
+    api.patch(`/kpi/periods/${id}/status`, { status }),
+  deletePeriod: (id: number) => api.delete(`/kpi/periods/${id}`),
+
+  // Scores
+  getScores: (periodId: number) => api.get(`/kpi/periods/${periodId}/scores`),
+  getMyScore: (periodId: number, employeeId: number) =>
+    api.get(`/kpi/periods/${periodId}/scores/${employeeId}`),
+  getHistory: (employeeId: number) => api.get(`/kpi/employees/${employeeId}/history`),
+  calculateAll: (periodId: number) => api.post(`/kpi/periods/${periodId}/calculate`),
+  setManagerScore: (periodId: number, employeeId: number, managerScore: number) =>
+    api.patch(`/kpi/periods/${periodId}/manager-score`, { employeeId, managerScore }),
+
+  // Peer Reviews
+  getPeerReviews: (periodId: number, revieweeId?: number) =>
+    api.get(`/kpi/periods/${periodId}/peer-reviews`, { params: revieweeId ? { revieweeId } : {} }),
+  getMyReviews: (periodId: number, reviewerId: number) =>
+    api.get(`/kpi/periods/${periodId}/peer-reviews/by-reviewer/${reviewerId}`),
+  submitPeerReview: (periodId: number, data: any) =>
+    api.post(`/kpi/periods/${periodId}/peer-reviews`, data),
+}
+

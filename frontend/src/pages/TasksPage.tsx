@@ -78,6 +78,8 @@ export default function TasksPage() {
   const [comments, setComments] = useState<Comment[]>([])
   const [newComment, setNewComment] = useState('')
   const [loadingCmt, setLoadingCmt] = useState(false)
+  const [editingProgress, setEditingProgress] = useState(false)
+  const [localProgress, setLocalProgress] = useState(0)
 
   // Bộ lọc
   const [filterStatus, setFilterStatus] = useState('')
@@ -160,12 +162,13 @@ export default function TasksPage() {
     }
   }
 
-  // Delete
+  // Soft delete – chuyển sang CANCELLED (không xóa khỏi DB)
   const handleDelete = async (id: number) => {
-    if (!confirm('Xóa task này?')) return
+    if (!confirm('Hủy công việc này? Công việc sẽ được chuyển sang trạng thái "Đã hủy" và vẫn lưu trong hệ thống.')) return
     await taskApi.delete(id)
-    if (detailTask?.id === id) setDetailTask(null)
-    load()
+    // Cập nhật trực tiếp trong list và detail panel thay vì reload toàn bộ
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, status: 'CANCELLED' as TaskStatus } : t))
+    if (detailTask?.id === id) setDetailTask(prev => prev ? { ...prev, status: 'CANCELLED' as TaskStatus } : null)
   }
 
   // Quick status change (Kanban)
@@ -177,6 +180,8 @@ export default function TasksPage() {
   // Detail panel
   const openDetail = async (t: Task) => {
     setDetailTask(t)
+    setLocalProgress(t.progress || 0)
+    setEditingProgress(false)
     setLoadingCmt(true)
     try {
       const res = await taskApi.getComments(t.id)
@@ -184,6 +189,17 @@ export default function TasksPage() {
     } finally {
       setLoadingCmt(false)
     }
+  }
+
+  // Cập nhật tiến độ nhanh
+  const handleProgressSave = async () => {
+    if (!detailTask) return
+    await taskApi.updateProgress(detailTask.id, localProgress)
+    const updated = { ...detailTask, progress: localProgress }
+    setDetailTask(updated)
+    setEditingProgress(false)
+    // Cập nhật trong danh sách tasks
+    setTasks(prev => prev.map(t => t.id === detailTask.id ? updated : t))
   }
 
   const submitComment = async () => {
@@ -433,12 +449,63 @@ export default function TasksPage() {
                   <InfoRow icon="📅" label="Deadline" value={fmtDate(detailTask.dueDate)} />
                 </div>
 
-                {/* Progress */}
+                {/* Progress – interactive cho mọi role */}
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Tiến độ: {detailTask.progress}%</div>
-                  <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
-                    <div style={{ width: detailTask.progress + '%', height: '100%', background: '#10b981', transition: 'width .3s' }} />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>
+                      📊 Tiến độ: <span style={{ color: localProgress === 100 ? '#059669' : '#6366f1' }}>{editingProgress ? localProgress : detailTask.progress}%</span>
+                    </span>
+                    {!editingProgress ? (
+                      <button
+                        className="btn btn-secondary"
+                        style={{ fontSize: 11, padding: '2px 8px' }}
+                        onClick={() => { setLocalProgress(detailTask.progress || 0); setEditingProgress(true) }}
+                      >Cập nhật</button>
+                    ) : (
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }} onClick={() => setEditingProgress(false)}>Hủy</button>
+                        <button className="btn btn-primary"   style={{ fontSize: 11, padding: '2px 8px' }} onClick={handleProgressSave}>💾 Lưu</button>
+                      </div>
+                    )}
                   </div>
+
+                  {/* Progress bar */}
+                  <div style={{ height: 8, background: 'var(--border)', borderRadius: 4, overflow: 'hidden', marginBottom: editingProgress ? 8 : 0 }}>
+                    <div style={{
+                      width: (editingProgress ? localProgress : detailTask.progress) + '%',
+                      height: '100%',
+                      background: localProgress === 100 ? '#059669' : 'linear-gradient(90deg, #6366f1, #8b5cf6)',
+                      transition: 'width .2s',
+                    }} />
+                  </div>
+
+                  {/* Slider – chỉ hiện khi đang chỉnh sửa */}
+                  {editingProgress && (
+                    <input
+                      type="range" min={0} max={100} step={5}
+                      value={localProgress}
+                      onChange={e => setLocalProgress(Number(e.target.value))}
+                      style={{ width: '100%', accentColor: '#6366f1', cursor: 'pointer' }}
+                    />
+                  )}
+
+                  {/* Nút nhanh 0/25/50/75/100 */}
+                  {editingProgress && (
+                    <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
+                      {[0, 25, 50, 75, 100].map(v => (
+                        <button key={v}
+                          onClick={() => setLocalProgress(v)}
+                          style={{
+                            flex: 1, padding: '3px 0', fontSize: 11, cursor: 'pointer',
+                            border: `1px solid ${localProgress === v ? '#6366f1' : 'var(--border)'}`,
+                            borderRadius: 4,
+                            background: localProgress === v ? '#6366f1' : 'var(--surface-2)',
+                            color: localProgress === v ? '#fff' : 'var(--text-muted)',
+                          }}
+                        >{v}%</button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Description */}
@@ -449,28 +516,41 @@ export default function TasksPage() {
                   </div>
                 )}
 
-                {/* Quick move status */}
+                {/* Chuyển trạng thái – mọi role đều thấy, CHUYEN_VIEN chỉ có IN_PROGRESS/REVIEW/DONE */}
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Chuyển trạng thái</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>🔄 Cập nhật trạng thái</div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {COLUMNS.filter(c => c.key !== detailTask.status).map(c => (
-                      <button key={c.key}
-                        className="btn btn-secondary"
-                        style={{ fontSize: 12, padding: '4px 10px', borderColor: c.color, color: c.color }}
-                        onClick={async () => {
-                          await moveStatus(detailTask.id, c.key)
-                          setDetailTask({ ...detailTask, status: c.key })
-                        }}
-                      >→ {c.label}</button>
-                    ))}
+                    {COLUMNS
+                      .filter(c => c.key !== detailTask.status)
+                      // Chuyên viên không thể đặt lại thành NEW hoặc CANCELLED
+                      .filter(c => isManager() || !['NEW', 'CANCELLED'].includes(c.key))
+                      .map(c => (
+                        <button key={c.key}
+                          className="btn btn-secondary"
+                          style={{ fontSize: 12, padding: '5px 12px', borderColor: c.color, color: c.color }}
+                          onClick={async () => {
+                            await moveStatus(detailTask.id, c.key)
+                            const updated = { ...detailTask, status: c.key as TaskStatus }
+                            setDetailTask(updated)
+                            setTasks(prev => prev.map(t => t.id === detailTask.id ? updated : t))
+                          }}
+                        >→ {c.label}</button>
+                      ))}
                   </div>
                 </div>
 
-                {/* Actions */}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn btn-primary" style={{ flex: 1, fontSize: 13 }} onClick={() => openEdit(detailTask)}>✏️ Chỉnh sửa</button>
-                  <button className="btn btn-danger" style={{ fontSize: 13 }} onClick={() => handleDelete(detailTask.id)}>🗑️</button>
-                </div>
+                {/* Actions – chỉ Manager */}
+                {isManager() && (
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn btn-primary" style={{ flex: 1, fontSize: 13 }} onClick={() => openEdit(detailTask)}>✏️ Chỉnh sửa</button>
+                    <button
+                      className="btn btn-secondary"
+                      style={{ fontSize: 13, borderColor: '#dc2626', color: '#dc2626' }}
+                      title="Hủy công việc (vẫn lưu trong hệ thống)"
+                      onClick={() => handleDelete(detailTask.id)}
+                    >🚫 Hủy task</button>
+                  </div>
+                )}
 
                 {/* Comments */}
                 <div>
