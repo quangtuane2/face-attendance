@@ -1,34 +1,35 @@
-import { Routes, Route, NavLink, Navigate, useNavigate } from 'react-router-dom'
-import LoginPage          from './pages/LoginPage'
-import DashboardPage      from './pages/DashboardPage'
-import CheckInPage        from './pages/CheckInPage'
-import EmployeesPage      from './pages/EmployeesPage'
-import EnrollFacePage     from './pages/EnrollFacePage'
-import DepartmentsPage    from './pages/DepartmentsPage'
-import ShiftsPage         from './pages/ShiftsPage'
+import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom'
+import LoginPage from './pages/LoginPage'
+import DashboardPage from './pages/DashboardPage'
+import CheckInPage from './pages/CheckInPage'
+import EmployeesPage from './pages/EmployeesPage'
+import EnrollFacePage from './pages/EnrollFacePage'
+import DepartmentsPage from './pages/DepartmentsPage'
+import ShiftsPage from './pages/ShiftsPage'
 import AttendanceLogsPage from './pages/AttendanceLogsPage'
-import TasksPage          from './pages/TasksPage'
-import UsersPage          from './pages/UsersPage'
-import MeetingsPage       from './pages/MeetingsPage'
-import MeetingRoomPage    from './pages/MeetingRoomPage'
-import KpiPage            from './pages/KpiPage'
+import TasksPage from './pages/TasksPage'
+import UsersPage from './pages/UsersPage'
+import MeetingsPage from './pages/MeetingsPage'
+import MeetingRoomPage from './pages/MeetingRoomPage'
+import KpiPage from './pages/KpiPage'
+import AIChatBot from './components/AIChatBot'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// Helpers
 type Role = 'ADMIN' | 'TRUONG_PHONG' | 'PHO_PHONG' | 'CHUYEN_VIEN'
 
-const getUser  = () => JSON.parse(localStorage.getItem('user') || '{}')
-const getRole  = (): Role => getUser().role || 'CHUYEN_VIEN'
+const getUser = () => JSON.parse(localStorage.getItem('user') || '{}')
+const getRole = (): Role => getUser().role || 'CHUYEN_VIEN'
 const isLogged = () => !!localStorage.getItem('token')
 
 // Tên hiển thị vai trò
 const ROLE_LABEL: Record<string, string> = {
-  ADMIN:        '⭐ Quản trị viên',
+  ADMIN: '⭐ Quản trị viên',
   TRUONG_PHONG: '👑 Trưởng phòng',
-  PHO_PHONG:    '🏅 Phó phòng',
-  CHUYEN_VIEN:  '👤 Chuyên viên',
+  PHO_PHONG: '🏅 Phó phòng',
+  CHUYEN_VIEN: '👤 Chuyên viên',
 }
 
-// ─── Route guard theo role ────────────────────────────────────────────────────
+// Route guard theo role
 function ProtectedRoute({
   children,
   allowedRoles,
@@ -47,7 +48,7 @@ function ProtectedRoute({
   return <AppShell>{children}</AppShell>
 }
 
-// ─── Sidebar ──────────────────────────────────────────────────────────────────
+// Sidebar
 function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const user = getUser()
@@ -171,12 +172,15 @@ function AppShell({ children }: { children: React.ReactNode }) {
   )
 }
 
-// ─── App Routes ───────────────────────────────────────────────────────────────
+// App Routes
 export default function App() {
+  const location = useLocation(); // Ép render lại khi chuyển route
+  
   return (
+    <>
     <Routes>
       {/* Public – không cần đăng nhập */}
-      <Route path="/login"   element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage />} />
       <Route path="/checkin" element={<CheckInPage />} />  {/* Kiosk chấm công */}
 
       {/* ADMIN only */}
@@ -241,6 +245,9 @@ export default function App() {
         </ProtectedRoute>
       } />
     </Routes>
+    {/* AI Chatbot nổi – hiện trên mọi trang đã đăng nhập */}
+    {localStorage.getItem('token') && <AIChatBot />}
+  </>
   )
 }
 

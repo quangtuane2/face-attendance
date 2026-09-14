@@ -18,7 +18,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    if (err.response?.status === 401 || err.response?.status === 403) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -203,3 +203,17 @@ export const kpiApi = {
     api.post(`/kpi/periods/${periodId}/peer-reviews`, data),
 }
 
+// AI Chat – gọi trực tiếp Python FastAPI (port 8000)
+const aiAxios = axios.create({
+  baseURL: 'http://localhost:8000',
+  timeout: 30000,
+})
+
+export const aiApi = {
+  chat: (sessionId: string, message: string, userRole?: string, context?: string) =>
+    aiAxios.post('/chat', { session_id: sessionId, message, user_role: userRole, context }),
+  clearChat: (sessionId: string) =>
+    aiAxios.delete(`/chat/${sessionId}`),
+  summarizeMeeting: (meetingTitle: string, notes: string) =>
+    aiAxios.post('/meetings/summarize', { meeting_title: meetingTitle, notes }),
+}
