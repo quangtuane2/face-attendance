@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { taskApi, employeeApi, departmentApi } from '../services/api'
+import { taskApi, employeeApi, departmentApi, reportApi, downloadBlob } from '../services/api'
 
 // Types
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'
@@ -272,7 +272,15 @@ export default function TasksPage() {
             >☰ Danh sách</button>
           </div>
           {isManager() && (
-            <button className="btn btn-primary" onClick={openCreate}>+ Tạo công việc</button>
+            <>
+              <button 
+                className="btn btn-secondary" 
+                onClick={() => reportApi.exportTasksExcel().then(res => downloadBlob(res.data, 'Danh_Sach_Cong_Viec.xlsx'))}
+              >
+                📊 Xuất Excel
+              </button>
+              <button className="btn btn-primary" onClick={openCreate}>+ Tạo công việc</button>
+            </>
           )}
         </div>
       </div>

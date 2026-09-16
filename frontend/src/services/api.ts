@@ -217,3 +217,27 @@ export const aiApi = {
   summarizeMeeting: (meetingTitle: string, notes: string) =>
     aiAxios.post('/meetings/summarize', { meeting_title: meetingTitle, notes }),
 }
+
+// Báo cáo (Reports) - Xuất file PDF / Excel
+export const reportApi = {
+  exportAttendanceExcel: () =>
+    api.get('/reports/attendance/excel', { responseType: 'blob' }),
+  exportTasksExcel: (departmentId?: number) =>
+    api.get('/reports/tasks/excel', { params: { departmentId }, responseType: 'blob' }),
+  exportKpiPdf: (periodId: number) =>
+    api.get(`/reports/kpi/${periodId}/pdf`, { responseType: 'blob' }),
+  exportMeetingPdf: (meetingId: number) =>
+    api.get(`/reports/meetings/${meetingId}/pdf`, { responseType: 'blob' }),
+}
+
+// Tiện ích tải file
+export const downloadBlob = (blob: Blob, filename: string) => {
+  const url = window.URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  window.URL.revokeObjectURL(url)
+}

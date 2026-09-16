@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { meetingApi, employeeApi } from '../services/api'
+import { meetingApi, employeeApi, reportApi, downloadBlob } from '../services/api'
 
 // Types
 type MeetingStatus = 'SCHEDULED' | 'ONGOING' | 'ENDED' | 'CANCELLED'
@@ -396,6 +396,9 @@ export default function MeetingsPage() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                     <span style={{ fontSize: 13, fontWeight: 600 }}>📝 Biên bản cuộc họp</span>
+                    <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }}
+                      onClick={() => reportApi.exportMeetingPdf(detail.id).then(res => downloadBlob(res.data, 'Bien_Ban_Hop.pdf'))}
+                    >📄 Xuất PDF</button>
                     {isManager() && !editNotes && (
                       <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }}
                         onClick={() => setEditNotes(true)}>Chỉnh sửa</button>

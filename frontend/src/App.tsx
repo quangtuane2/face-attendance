@@ -13,6 +13,8 @@ import MeetingsPage from './pages/MeetingsPage'
 import MeetingRoomPage from './pages/MeetingRoomPage'
 import KpiPage from './pages/KpiPage'
 import AIChatBot from './components/AIChatBot'
+import NotificationBell from './components/NotificationBell'
+import { NotificationProvider } from './context/NotificationContext'
 
 // Helpers
 type Role = 'ADMIN' | 'TRUONG_PHONG' | 'PHO_PHONG' | 'CHUYEN_VIEN'
@@ -118,10 +120,11 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="sidebar">
         <div className="sidebar-logo">
           <div className="sidebar-logo-icon">🏛️</div>
-          <div>
+          <div style={{ flex: 1 }}>
             <div className="sidebar-logo-text">CQ Quản lý</div>
             <div className="sidebar-logo-sub">Hệ thống thông minh</div>
           </div>
+          <NotificationBell />
         </div>
 
         <nav className="sidebar-nav">
@@ -177,6 +180,7 @@ export default function App() {
   const location = useLocation(); // Ép render lại khi chuyển route
   
   return (
+    <NotificationProvider>
     <>
     <Routes>
       {/* Public – không cần đăng nhập */}
@@ -248,6 +252,7 @@ export default function App() {
     {/* AI Chatbot nổi – hiện trên mọi trang đã đăng nhập */}
     {localStorage.getItem('token') && <AIChatBot />}
   </>
+  </NotificationProvider>
   )
 }
 

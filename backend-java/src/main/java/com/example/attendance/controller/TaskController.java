@@ -24,6 +24,7 @@ import com.example.attendance.repository.DepartmentRepository;
 import com.example.attendance.repository.EmployeeRepository;
 import com.example.attendance.repository.TaskCommentRepository;
 import com.example.attendance.repository.TaskRepository;
+import com.example.attendance.service.NotificationService;
 
 @RestController
 @RequestMapping("/api/tasks")
@@ -33,6 +34,7 @@ public class TaskController {
     @Autowired private TaskCommentRepository taskCommentRepository;
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private DepartmentRepository departmentRepository;
+    @Autowired private NotificationService notificationService;
 
     //  DTO nội bộ
     record TaskRequest(
@@ -108,7 +110,12 @@ public class TaskController {
         if (req.departmentId() != null)
             departmentRepository.findById(req.departmentId()).ifPresent(task::setDepartment);
 
-        return ResponseEntity.ok(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        // Gửi thông báo real-time nếu có người được giao việc
+        if (saved.getAssignee() != null) {
+            notificationService.notifyTaskAssigned(saved);
+        }
+        return ResponseEntity.ok(saved);
     }
 
     /** PUT /api/tasks/{id}  –  Cập nhật task */
@@ -139,7 +146,12 @@ public class TaskController {
             if (req.departmentId() != null)
                 departmentRepository.findById(req.departmentId()).ifPresent(task::setDepartment);
 
-            return ResponseEntity.ok(taskRepository.save(task));
+            Task saved = taskRepository.save(task);
+            // Gửi thông báo nếu có thay đổi người được giao
+            if (req.assigneeId() != null && saved.getAssignee() != null) {
+                notificationService.notifyTaskAssigned(saved);
+            }
+            return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }
 

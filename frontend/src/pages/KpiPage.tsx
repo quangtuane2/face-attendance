@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { kpiApi, employeeApi, userApi } from '../services/api'
+import { kpiApi, employeeApi, userApi, reportApi, downloadBlob } from '../services/api'
 
 // Types
 type PeriodStatus = 'OPEN' | 'EVALUATING' | 'CLOSED'
@@ -238,14 +238,23 @@ export default function KpiPage() {
                   {STATUS_MAP[selectedPeriod.status].label}
                 </span>
                 {isManager() && (
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleCalculate}
-                    disabled={calculating}
-                    style={{ fontSize: 13 }}
-                  >
-                    {calculating ? '⏳ Đang tính...' : '⚡ Tính điểm KPI tự động'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => reportApi.exportKpiPdf(selectedPeriod.id).then(res => downloadBlob(res.data, 'Bao_Cao_KPI.pdf'))}
+                      style={{ fontSize: 13 }}
+                    >
+                      📄 Xuất PDF
+                    </button>
+                    <button
+                      className="btn btn-primary"
+                      onClick={handleCalculate}
+                      disabled={calculating}
+                      style={{ fontSize: 13 }}
+                    >
+                      {calculating ? '⏳ Đang tính...' : '⚡ Tính điểm KPI'}
+                    </button>
+                  </div>
                 )}
               </div>
 

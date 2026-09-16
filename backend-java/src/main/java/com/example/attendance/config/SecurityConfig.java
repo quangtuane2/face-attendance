@@ -54,6 +54,8 @@ public class SecurityConfig {
                 // Public endpoints
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/attendance/check-in").permitAll()
+                // WebSocket STOMP handshake (SockJS)
+                .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/api/employees/next-code").permitAll() // preview mã NV (không nhạy cảm)
                 // Spring Boot error forwarding — phải permitAll để trả lỗi thật
                 .requestMatchers("/error").permitAll()

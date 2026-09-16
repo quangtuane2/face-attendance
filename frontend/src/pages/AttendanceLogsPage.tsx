@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
-import { attendanceApi } from '../services/api'
+import { attendanceApi, reportApi, downloadBlob } from '../services/api'
 import { format } from 'date-fns'
 
 export default function AttendanceLogsPage() {
   const [logs, setLogs] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [from, setFrom] = useState(format(new Date(), 'yyyy-MM-dd'))
+  const [from, setFrom] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - 30);
+    return format(d, 'yyyy-MM-dd')
+  })
   const [to, setTo]   = useState(format(new Date(), 'yyyy-MM-dd'))
 
   const load = () => {
@@ -27,11 +30,21 @@ export default function AttendanceLogsPage() {
 
   return (
     <div>
-      <div className="page-header">
+      <div className="page-header flex justify-between items-center">
         <div>
           <h1 className="page-title">Lịch sử chấm công</h1>
           <p className="page-subtitle">{logs.length} bản ghi</p>
         </div>
+        <button 
+          className="btn btn-secondary" 
+          onClick={() => {
+            reportApi.exportAttendanceExcel().then(res => {
+              downloadBlob(res.data, 'Bang_Cham_Cong.xlsx')
+            })
+          }}
+        >
+          📊 Xuất Excel
+        </button>
       </div>
 
       {/* Filter */}
