@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Webcam from 'react-webcam'
@@ -58,7 +59,7 @@ export default function EnrollFacePage() {
 
       <div className="page-header">
         <div>
-          <h1 className="page-title">📷 Đăng ký khuôn mặt</h1>
+          <h1 className="page-title"><AppIcon symbol="📷" /> Đăng ký khuôn mặt</h1>
           <p className="page-subtitle">
             {employee.fullName} — {employee.employeeCode}
           </p>
@@ -67,7 +68,7 @@ export default function EnrollFacePage() {
 
       {enrolled ? (
         <div className="card text-center" style={{ padding: '3rem' }}>
-          <div style={{ fontSize: '4rem' }}>✅</div>
+          <div style={{ fontSize: '4rem' }}><AppIcon symbol="✅" /></div>
           <h2 className="font-bold mt-4" style={{ fontSize: '1.3rem', color: 'var(--success)' }}>
             Đăng ký thành công!
           </h2>
@@ -84,14 +85,14 @@ export default function EnrollFacePage() {
             marginBottom: '1.5rem',
             fontSize: '0.875rem',
           }}>
-            💡 <strong>Hướng dẫn:</strong> Nhìn thẳng vào camera, đảm bảo ánh sáng tốt, 
+            <AppIcon symbol="💡" /> <strong>Hướng dẫn:</strong> Nhìn thẳng vào camera, đảm bảo ánh sáng tốt,
             chỉ có 1 khuôn mặt trong khung hình. Chụp → kiểm tra → Xác nhận đăng ký.
           </div>
 
           <div className="grid-2" style={{ alignItems: 'start' }}>
             {/* Webcam */}
             <div>
-              <p className="form-label mb-2">📸 Camera trực tiếp</p>
+              <p className="form-label mb-2"><AppIcon symbol="📸" /> Camera trực tiếp</p>
               <div style={{ borderRadius: 'var(--radius)', overflow: 'hidden', border: '2px solid var(--border)' }}>
                 {!capturedImage ? (
                   <Webcam
@@ -108,13 +109,13 @@ export default function EnrollFacePage() {
                 )}
               </div>
               <button id="btn-capture-face" className="btn btn-primary w-full mt-3" onClick={capture} disabled={!!capturedImage}>
-                📷 Chụp ảnh
+                <AppIcon symbol="📷" /> Chụp ảnh
               </button>
             </div>
 
             {/* Preview */}
             <div>
-              <p className="form-label mb-2">🖼️ Ảnh đã chụp</p>
+              <p className="form-label mb-2"><AppIcon symbol="🖼️" /> Ảnh đã chụp</p>
               <div style={{
                 width: '100%', height: 240,
                 border: '2px dashed var(--border)',
@@ -127,7 +128,7 @@ export default function EnrollFacePage() {
                   <img src={capturedImage} alt="Captured" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 ) : (
                   <div className="text-center text-muted">
-                    <div style={{ fontSize: '2rem' }}>📷</div>
+                    <div style={{ fontSize: '2rem' }}><AppIcon symbol="📷" /></div>
                     <div className="text-sm mt-2">Chưa có ảnh</div>
                   </div>
                 )}
@@ -135,10 +136,10 @@ export default function EnrollFacePage() {
 
               <div className="flex gap-2 mt-3">
                 <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setCapturedImage(null)} disabled={!capturedImage}>
-                  🔄 Chụp lại
+                  <AppIcon symbol="🔄" /> Chụp lại
                 </button>
                 <button id="btn-confirm-enroll" className="btn btn-success" style={{ flex: 1 }} onClick={handleEnroll} disabled={!capturedImage || enrolling}>
-                  {enrolling ? <><span className="loading-spinner" /> Đang xử lý...</> : '✅ Xác nhận đăng ký'}
+                  {enrolling ? <><span className="loading-spinner" /> Đang xử lý...</> : "Xác nhận đăng ký"}
                 </button>
               </div>
             </div>

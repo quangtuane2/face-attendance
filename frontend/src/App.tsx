@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { Menu, X, ChevronRight, Landmark } from 'lucide-react'
+import AppIcon from './components/AppIcon'
 import { Routes, Route, NavLink, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
@@ -6,7 +9,7 @@ import EmployeesPage from './pages/EmployeesPage'
 import EnrollFacePage from './pages/EnrollFacePage'
 import DepartmentsPage from './pages/DepartmentsPage'
 import ShiftsPage from './pages/ShiftsPage'
-import AttendanceLogsPage from './pages/AttendanceLogsPage'
+import WorkdaysPage from './pages/WorkdaysPage'
 import TasksPage from './pages/TasksPage'
 import UsersPage from './pages/UsersPage'
 import MeetingsPage from './pages/MeetingsPage'
@@ -25,10 +28,10 @@ const isLogged = () => !!localStorage.getItem('token')
 
 // Tên hiển thị vai trò
 const ROLE_LABEL: Record<string, string> = {
-  ADMIN: '⭐ Quản trị viên',
-  TRUONG_PHONG: '👑 Trưởng phòng',
-  PHO_PHONG: '🏅 Phó phòng',
-  CHUYEN_VIEN: '👤 Chuyên viên',
+  ADMIN: "Quản trị viên",
+  TRUONG_PHONG: "Trưởng phòng",
+  PHO_PHONG: "Phó phòng",
+  CHUYEN_VIEN: "Chuyên viên",
 }
 
 // Route guard theo role
@@ -53,6 +56,8 @@ function ProtectedRoute({
 // Sidebar
 function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const location = useLocation()
   const user = getUser()
   const role = getRole()
 
@@ -65,13 +70,13 @@ function AppShell({ children }: { children: React.ReactNode }) {
   const allNavItems = [
     // TỔNG QUAN – chỉ ADMIN
     {
-      to: '/', label: 'Dashboard', icon: '📊', section: 'TỔNG QUAN',
+      to: '/', label: 'Tổng quan', icon: '📊', section: 'TỔNG QUAN',
       roles: ['ADMIN'] as Role[],
     },
     // Lịch sử chấm công – ADMIN + TRUONG_PHONG + PHO_PHONG
     {
-      to: '/attendance', label: 'Lịch sử chấm công', icon: '📋', section: 'TỔNG QUAN',
-      roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG'] as Role[],
+      to: '/attendance', label: 'Chấm công & nghỉ phép', icon: '📋', section: 'TỔNG QUAN',
+      roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG', 'CHUYEN_VIEN'] as Role[],
     },
     // QUẢN LÝ – ADMIN + TRUONG_PHONG + PHO_PHONG
     {
@@ -96,7 +101,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG', 'CHUYEN_VIEN'] as Role[],
     },
     {
-      to: '/kpi', label: 'KPI & Đánh giá', icon: '🏆', section: 'CÔNG VIỆC',
+      to: '/kpi', label: 'KPI nội bộ', icon: '🏆', section: 'CÔNG VIỆC',
       roles: ['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG', 'CHUYEN_VIEN'] as Role[],
     },
     // HỆ THỐNG – chỉ ADMIN
@@ -115,16 +120,17 @@ function AppShell({ children }: { children: React.ReactNode }) {
   )
 
   return (
-    <div className="app-layout">
+    <div className="app-layout"><a className="skip-link" href="#main-content">Đến nội dung chính</a>
       {/* Sidebar */}
-      <aside className="sidebar">
+      {menuOpen && <button className="sidebar-backdrop" aria-label="Đóng menu" onClick={() => setMenuOpen(false)} />}
+      <aside id="app-sidebar" className={`sidebar ${menuOpen ? 'is-open' : ''}`}>
         <div className="sidebar-logo">
-          <div className="sidebar-logo-icon">🏛️</div>
+          <div className="sidebar-logo-icon"><AppIcon symbol="🏛️" /></div>
           <div style={{ flex: 1 }}>
             <div className="sidebar-logo-text">CQ Quản lý</div>
-            <div className="sidebar-logo-sub">Hệ thống thông minh</div>
+            <div className="sidebar-logo-sub">Không gian làm việc</div>
           </div>
-          <NotificationBell />
+          <button className="mobile-menu-close btn btn-icon btn-secondary" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
         </div>
 
         <nav className="sidebar-nav">
@@ -133,13 +139,14 @@ function AppShell({ children }: { children: React.ReactNode }) {
               <div className="nav-section-title">{section}</div>
               {visibleItems.filter(n => n.section === section).map(item => (
                 <NavLink
+                  onClick={() => setMenuOpen(false)}
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                   id={`nav-${item.to.replace('/', '') || 'dashboard'}`}
                 >
-                  <span className="icon">{item.icon}</span>
+                  <span className="icon"><AppIcon symbol={item.icon} /></span>
                   {item.label}
                 </NavLink>
               ))}
@@ -161,16 +168,24 @@ function AppShell({ children }: { children: React.ReactNode }) {
               title="Đăng xuất"
               style={{ flexShrink: 0 }}
             >
-              🚪
+              <AppIcon symbol="🚪" />
             </button>
           </div>
         </div>
       </aside>
 
       {/* Main */}
-      <main className="main-content">
-        {children}
-      </main>
+      <div className="app-workspace">
+        <header className="app-topbar">
+          <div className="breadcrumb">
+            <button className="mobile-menu-toggle btn btn-icon btn-secondary" aria-label="Mở menu" aria-expanded={menuOpen} aria-controls="app-sidebar" onClick={() => setMenuOpen(true)}><Menu size={20} /></button>
+            <Landmark size={16} /><span>Quản lý cơ quan</span><ChevronRight size={14} />
+            <strong>{visibleItems.find(item => item.to === location.pathname)?.label || 'Hồ sơ nhân viên'}</strong>
+          </div>
+          <div className="topbar-actions"><span className="workspace-label">Không gian nội bộ</span><NotificationBell /></div>
+        </header>
+        <main id="main-content" className="main-content">{children}</main>
+      </div>
     </div>
   )
 }
@@ -178,7 +193,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
 // App Routes
 export default function App() {
   const location = useLocation(); // Ép render lại khi chuyển route
-  
+
   return (
     <NotificationProvider>
     <>
@@ -221,8 +236,8 @@ export default function App() {
         </ProtectedRoute>
       } />
       <Route path="/attendance" element={
-        <ProtectedRoute allowedRoles={['ADMIN', 'TRUONG_PHONG', 'PHO_PHONG']}>
-          <AttendanceLogsPage />
+        <ProtectedRoute>
+          <WorkdaysPage />
         </ProtectedRoute>
       } />
 

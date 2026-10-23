@@ -10,7 +10,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <App />
       <Toaster position="top-right" toastOptions={{
-        style: { background: '#1e293b', color: '#f1f5f9', border: '1px solid #334155' }
+        style: { background: '#ffffff', color: '#182230', border: '1px solid #e2e8f0' }
       }} />
     </BrowserRouter>
   </React.StrictMode>,

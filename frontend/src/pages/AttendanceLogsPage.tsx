@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useEffect, useState } from 'react'
 import { attendanceApi, reportApi, downloadBlob } from '../services/api'
 import { format } from 'date-fns'
@@ -22,9 +23,9 @@ export default function AttendanceLogsPage() {
   useEffect(() => { load() }, [])
 
   const statusBadge = (s: string) => {
-    if (s === 'ON_TIME')    return <span className="badge badge-success">✅ Đúng giờ</span>
-    if (s === 'LATE')       return <span className="badge badge-warning">⚠️ Trễ</span>
-    if (s === 'EARLY_LEAVE')return <span className="badge badge-warning">⚠️ Về sớm</span>
+    if (s === 'ON_TIME')    return <span className="badge badge-success"><AppIcon symbol="✅" /> Đúng giờ</span>
+    if (s === 'LATE')       return <span className="badge badge-warning"><AppIcon symbol="⚠️" /> Trễ</span>
+    if (s === 'EARLY_LEAVE')return <span className="badge badge-warning"><AppIcon symbol="⚠️" /> Về sớm</span>
     return <span className="badge badge-muted">—</span>
   }
 
@@ -32,34 +33,34 @@ export default function AttendanceLogsPage() {
     <div>
       <div className="page-header flex justify-between items-center">
         <div>
-          <h1 className="page-title">Lịch sử chấm công</h1>
-          <p className="page-subtitle">{logs.length} bản ghi</p>
+          <h1 className="page-title">Lượt nhận diện gốc</h1>
+          <p className="page-subtitle">{logs.length} bản ghi khuôn mặt · Các điều chỉnh được hiển thị ở Lịch tuần</p>
         </div>
-        <button 
-          className="btn btn-secondary" 
+        {JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN' && <button
+          className="btn btn-secondary"
           onClick={() => {
-            reportApi.exportAttendanceExcel().then(res => {
+            reportApi.exportAttendanceExcel({from,to}).then(res => {
               downloadBlob(res.data, 'Bang_Cham_Cong.xlsx')
             })
           }}
         >
-          📊 Xuất Excel
-        </button>
+          <AppIcon symbol="📊" /> Xuất lịch công
+        </button>}
       </div>
 
       {/* Filter */}
       <div className="card mb-4">
-        <div className="flex gap-4 items-center">
+        <div className="filter-bar">
           <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Từ ngày</label>
-            <input type="date" className="form-input" value={from} onChange={e => setFrom(e.target.value)} />
+            <label htmlFor="attendancelogspage-field-1" className="form-label">Từ ngày</label>
+            <input id="attendancelogspage-field-1" type="date" className="form-input" value={from} onChange={e => setFrom(e.target.value)} />
           </div>
           <div className="form-group" style={{ flex: 1 }}>
-            <label className="form-label">Đến ngày</label>
-            <input type="date" className="form-input" value={to} onChange={e => setTo(e.target.value)} />
+            <label htmlFor="attendancelogspage-field-2" className="form-label">Đến ngày</label>
+            <input id="attendancelogspage-field-2" type="date" className="form-input" value={to} onChange={e => setTo(e.target.value)} />
           </div>
           <div style={{ marginTop: 24 }}>
-            <button id="btn-filter-logs" className="btn btn-primary" onClick={load}>🔍 Lọc</button>
+            <button id="btn-filter-logs" className="btn btn-primary" onClick={load}><AppIcon symbol="🔍" /> Lọc</button>
           </div>
         </div>
       </div>

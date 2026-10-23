@@ -1,3 +1,5 @@
+import Modal from '../components/Modal'
+import AppIcon from '../components/AppIcon'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { meetingApi, employeeApi, reportApi, downloadBlob } from '../services/api'
@@ -28,17 +30,17 @@ interface Participant {
 }
 
 const STATUS_MAP: Record<MeetingStatus, { label: string; color: string; bg: string }> = {
-  SCHEDULED: { label: '🗓️ Đã lên lịch', color: '#6366f1', bg: '#eef2ff' },
+  SCHEDULED: { label: "Đã lên lịch", color: '#2563eb', bg: '#eff6ff' },
   ONGOING:   { label: '🔴 Đang diễn ra', color: '#dc2626', bg: '#fee2e2' },
-  ENDED:     { label: '✅ Kết thúc',     color: '#059669', bg: '#d1fae5' },
-  CANCELLED: { label: '❌ Đã hủy',       color: '#64748b', bg: '#f1f5f9' },
+  ENDED:     { label: "Kết thúc",     color: '#059669', bg: '#d1fae5' },
+  CANCELLED: { label: "Đã hủy",       color: '#64748b', bg: '#f1f5f9' },
 }
 
 const PARTICIPANT_MAP: Record<ParticipantStatus, { label: string; color: string }> = {
   INVITED:  { label: 'Chờ xác nhận', color: '#d97706' },
   ACCEPTED: { label: 'Đã chấp nhận', color: '#059669' },
   DECLINED: { label: 'Từ chối',      color: '#dc2626' },
-  ATTENDED: { label: 'Đã tham dự',   color: '#6366f1' },
+  ATTENDED: { label: 'Đã tham dự',   color: '#2563eb' },
 }
 
 const fmtDateTime = (dt: string) =>
@@ -166,11 +168,11 @@ export default function MeetingsPage() {
   }
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="workflow-page meetings-page">
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>📅 Cuộc họp</h1>
+          <h1 className="page-title"><AppIcon symbol="📅" /> Cuộc họp</h1>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13 }}>
             {isManager() ? 'Lên lịch và quản lý cuộc họp nội bộ' : 'Cuộc họp bạn được mời tham dự'}
           </p>
@@ -195,18 +197,18 @@ export default function MeetingsPage() {
       </div>
 
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>⏳ Đang tải...</div>
+        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}><AppIcon symbol="⏳" /> Đang tải...</div>
       ) : (
-        <div style={{ display: 'flex', gap: 20, height: 'calc(100vh - 180px)' }}>
+        <div className="workflow-layout">
 
           {/* Meeting list */}
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div className="workflow-main">
             {meetings.length === 0 ? (
               <div style={{
                 background: 'var(--surface)', border: '1px solid var(--border)',
                 borderRadius: 12, padding: 60, textAlign: 'center', color: 'var(--text-muted)',
               }}>
-                📅 Chưa có cuộc họp nào
+                <AppIcon symbol="📅" /> Chưa có cuộc họp nào
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -219,7 +221,7 @@ export default function MeetingsPage() {
                       onClick={() => openDetail(m)}
                       style={{
                         background: 'var(--surface)',
-                        border: `1px solid ${isSelected ? '#6366f1' : 'var(--border)'}`,
+                        border: `1px solid ${isSelected ? '#2563eb' : 'var(--border)'}`,
                         borderLeft: `4px solid ${st.color}`,
                         borderRadius: 12, padding: '14px 16px',
                         cursor: 'pointer',
@@ -233,10 +235,10 @@ export default function MeetingsPage() {
                         <div style={{ flex: 1 }}>
                           <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>{m.title}</div>
                           <div style={{ display: 'flex', gap: 12, fontSize: 13, color: 'var(--text-muted)', flexWrap: 'wrap' }}>
-                            <span>🕐 {fmtDateTime(m.scheduledAt)}</span>
-                            <span>⏱️ {m.durationMinutes} phút</span>
-                            <span>👤 {m.organizer.fullName}</span>
-                            <span>👥 {m.participants.length} người</span>
+                            <span><AppIcon symbol="🕐" /> {fmtDateTime(m.scheduledAt)}</span>
+                            <span><AppIcon symbol="⏱️" /> {m.durationMinutes} phút</span>
+                            <span><AppIcon symbol="👤" /> {m.organizer.fullName}</span>
+                            <span><AppIcon symbol="👥" /> {m.participants.length} người</span>
                           </div>
                           {m.roomCode && (
                             <div style={{ marginTop: 6, fontSize: 12 }}>
@@ -254,8 +256,8 @@ export default function MeetingsPage() {
                           }}>{st.label}</span>
                           {isManager() && (
                             <div style={{ display: 'flex', gap: 4 }} onClick={e => e.stopPropagation()}>
-                              <button className="btn btn-secondary btn-icon btn-sm" onClick={() => openEdit(m)}>✏️</button>
-                              <button className="btn btn-secondary btn-icon btn-sm" onClick={() => handleDelete(m.id)}>🗑️</button>
+                              <button aria-label="Chỉnh sửa" className="btn btn-secondary btn-icon btn-sm" onClick={() => openEdit(m)}><AppIcon symbol="✏️" /></button>
+                              <button aria-label="Xóa" className="btn btn-secondary btn-icon btn-sm" onClick={() => handleDelete(m.id)}><AppIcon symbol="🗑️" /></button>
                             </div>
                           )}
                           {/* Nút vào phòng họp – hiện khi SCHEDULED hoặc ONGOING */}
@@ -265,7 +267,7 @@ export default function MeetingsPage() {
                               style={{ fontSize: 12, padding: '4px 12px' }}
                               onClick={e => { e.stopPropagation(); navigate(`/meetings/${m.id}/room`) }}
                             >
-                              🎥 Vào phòng họp
+                              <AppIcon symbol="🎥" /> Vào phòng họp
                             </button>
                           )}
                         </div>
@@ -279,8 +281,8 @@ export default function MeetingsPage() {
 
           {/* Detail Panel */}
           {detail && (
-            <div style={{
-              width: 380, flexShrink: 0,
+            <div className="detail-panel" style={{
+              width: 360, flexShrink: 0,
               background: 'var(--surface)', border: '1px solid var(--border)',
               borderRadius: 12, display: 'flex', flexDirection: 'column', overflow: 'hidden',
             }}>
@@ -296,7 +298,7 @@ export default function MeetingsPage() {
                       }}>{STATUS_MAP[detail.status].label}</span>
                     </div>
                   </div>
-                  <button className="btn btn-secondary btn-icon btn-sm" onClick={() => setDetail(null)}>✕</button>
+                  <button aria-label="Đóng" className="btn btn-secondary btn-icon btn-sm" onClick={() => setDetail(null)}><AppIcon symbol="✕" /></button>
                 </div>
               </div>
 
@@ -306,7 +308,7 @@ export default function MeetingsPage() {
                   <button
                     onClick={() => navigate(`/meetings/${detail.id}/room`)}
                     style={{
-                      width: '100%', background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                      width: '100%', background: 'var(--accent)',
                       color: '#fff', border: 'none', borderRadius: 10,
                       padding: '12px', cursor: 'pointer', fontWeight: 700, fontSize: 15,
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -322,7 +324,7 @@ export default function MeetingsPage() {
                       ;(e.currentTarget as HTMLElement).style.boxShadow = '0 4px 15px rgba(99,102,241,0.4)'
                     }}
                   >
-                    🎥 Vào phòng họp ngay
+                    <AppIcon symbol="🎥" /> Vào phòng họp ngay
                   </button>
                 </div>
               )}
@@ -365,7 +367,7 @@ export default function MeetingsPage() {
                 {/* Danh sách tham dự */}
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-                    👥 Người tham dự ({detail.participants.length})
+                    <AppIcon symbol="👥" /> Người tham dự ({detail.participants.length})
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {detail.participants.map(p => (
@@ -375,7 +377,7 @@ export default function MeetingsPage() {
                       }}>
                         <div style={{
                           width: 28, height: 28, borderRadius: '50%',
-                          background: '#6366f1', color: '#fff',
+                          background: '#2563eb', color: '#fff',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           fontSize: 12, fontWeight: 600, flexShrink: 0,
                         }}>{p.employee.fullName.charAt(0)}</div>
@@ -395,10 +397,10 @@ export default function MeetingsPage() {
                 {/* Biên bản cuộc họp */}
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>📝 Biên bản cuộc họp</span>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}><AppIcon symbol="📝" /> Biên bản cuộc họp</span>
                     <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }}
                       onClick={() => reportApi.exportMeetingPdf(detail.id).then(res => downloadBlob(res.data, 'Bien_Ban_Hop.pdf'))}
-                    >📄 Xuất PDF</button>
+                    ><AppIcon symbol="📄" /> Xuất PDF</button>
                     {isManager() && !editNotes && (
                       <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }}
                         onClick={() => setEditNotes(true)}>Chỉnh sửa</button>
@@ -420,7 +422,7 @@ export default function MeetingsPage() {
                       <div style={{ display: 'flex', gap: 6, marginTop: 6, justifyContent: 'flex-end' }}>
                         <button className="btn btn-secondary" style={{ fontSize: 12 }} onClick={() => setEditNotes(false)}>Hủy</button>
                         <button className="btn btn-primary" style={{ fontSize: 12 }} onClick={saveNotes} disabled={savingNotes}>
-                          {savingNotes ? '⏳ Đang lưu...' : '💾 Lưu biên bản'}
+                          {savingNotes ? "Đang lưu..." : "Lưu biên bản"}
                         </button>
                       </div>
                     </div>
@@ -443,55 +445,45 @@ export default function MeetingsPage() {
 
       {/* Modal tạo / sửa */}
       {showModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 1000,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-        }}>
-          <div style={{
-            background: 'var(--surface)', borderRadius: 16, padding: '28px 32px',
-            width: '100%', maxWidth: 520,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-            maxHeight: '90vh', overflowY: 'auto',
-          }}>
-            <h2 style={{ margin: '0 0 20px', fontSize: 18, fontWeight: 700 }}>
-              {editMeeting ? '✏️ Chỉnh sửa cuộc họp' : '➕ Tạo cuộc họp mới'}
-            </h2>
+        <Modal title={<>
+              {editMeeting ? "Chỉnh sửa cuộc họp" : "Tạo cuộc họp mới"}
+            </>} onClose={() => setShowModal(false)} busy={saving}>
+
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label className="form-label">Tiêu đề <span style={{ color: '#dc2626' }}>*</span></label>
-                <input className="form-control" placeholder="Nhập tên cuộc họp..."
+                <label htmlFor="meetingspage-field-1" className="form-label">Tiêu đề <span style={{ color: '#dc2626' }}>*</span></label>
+                <input id="meetingspage-field-1" className="form-control" placeholder="Nhập tên cuộc họp..."
                   value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </div>
 
               <div>
-                <label className="form-label">Mô tả / Nội dung</label>
-                <textarea className="form-control" rows={2} style={{ resize: 'vertical' }}
+                <label htmlFor="meetingspage-field-2" className="form-label">Mô tả / Nội dung</label>
+                <textarea id="meetingspage-field-2" className="form-control" rows={2} style={{ resize: 'vertical' }}
                   placeholder="Mục đích, nội dung cuộc họp..."
                   value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="form-grid">
                 <div>
-                  <label className="form-label">Người tổ chức <span style={{ color: '#dc2626' }}>*</span></label>
-                  <select className="form-control" value={form.organizerId}
+                  <label htmlFor="meetingspage-field-3" className="form-label">Người tổ chức <span style={{ color: '#dc2626' }}>*</span></label>
+                  <select id="meetingspage-field-3" className="form-control" value={form.organizerId}
                     onChange={e => setForm({ ...form, organizerId: e.target.value })}>
                     <option value="">— Chọn —</option>
                     {employees.map(e => <option key={e.id} value={e.id}>{e.fullName}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Thời lượng (phút)</label>
-                  <input type="number" className="form-control" min={15} step={15}
+                  <label htmlFor="meetingspage-field-4" className="form-label">Thời lượng (phút)</label>
+                  <input id="meetingspage-field-4" type="number" className="form-control" min={15} step={15}
                     value={form.durationMinutes}
                     onChange={e => setForm({ ...form, durationMinutes: Number(e.target.value) })} />
                 </div>
               </div>
 
               <div>
-                <label className="form-label">Thời gian họp <span style={{ color: '#dc2626' }}>*</span></label>
-                <input type="datetime-local" className="form-control"
+                <label htmlFor="meetingspage-field-5" className="form-label">Thời gian họp <span style={{ color: '#dc2626' }}>*</span></label>
+                <input id="meetingspage-field-5" type="datetime-local" className="form-control"
                   value={form.scheduledAt}
                   onChange={e => setForm({ ...form, scheduledAt: e.target.value })} />
               </div>
@@ -532,11 +524,10 @@ export default function MeetingsPage() {
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
               <button className="btn btn-secondary" onClick={() => setShowModal(false)} disabled={saving}>Hủy</button>
               <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? '⏳ Đang lưu...' : (editMeeting ? '💾 Cập nhật' : '✅ Tạo cuộc họp')}
+                {saving ? "Đang lưu..." : (editMeeting ? "Cập nhật" : "Tạo cuộc họp")}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   )
@@ -545,7 +536,7 @@ export default function MeetingsPage() {
 function InfoRow({ icon, label, value, mono }: { icon: string; label: string; value?: string; mono?: boolean }) {
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}><AppIcon symbol={icon} /> {label}</div>
       <div style={{
         fontWeight: 500, fontSize: 13,
         fontFamily: mono ? 'monospace' : undefined,

@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useRef, useState, useCallback, useEffect } from 'react'
 import Webcam from 'react-webcam'
 import { attendanceApi } from '../services/api'
@@ -65,9 +66,9 @@ export default function CheckInPage() {
   }, [autoScan, captureAndRecognize])
 
   const statusLabel = (s?: string) => {
-    if (s === 'ON_TIME') return '✅ Đúng giờ'
-    if (s === 'LATE') return '⚠️ Đi trễ'
-    if (s === 'EARLY_LEAVE') return '⚠️ Về sớm'
+    if (s === 'ON_TIME') return "Đúng giờ"
+    if (s === 'LATE') return "Đi trễ"
+    if (s === 'EARLY_LEAVE') return "Về sớm"
     return ''
   }
 
@@ -82,7 +83,7 @@ export default function CheckInPage() {
         <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginBottom: 4 }}>
           {now.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}
         </div>
-        <h1 style={{ fontSize: '2rem', fontWeight: 800 }}>👁️ Chấm công khuôn mặt</h1>
+        <h1 style={{ fontSize: '2rem', fontWeight: 800 }}><AppIcon symbol="👁️" /> Chấm công khuôn mặt</h1>
         <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>
           Nhìn thẳng vào camera để chấm công
         </p>
@@ -164,7 +165,7 @@ export default function CheckInPage() {
           onClick={captureAndRecognize}
           disabled={scanning || autoScan}
         >
-          📷 Chấm công thủ công
+          <AppIcon symbol="📷" /> Chấm công thủ công
         </button>
 
         <button

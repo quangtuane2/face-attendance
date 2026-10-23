@@ -10,14 +10,18 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
+    @Autowired private com.example.attendance.service.AccessScope access;
 
     @Autowired
     private ReportService reportService;
 
     @GetMapping("/attendance/excel")
-    public ResponseEntity<byte[]> exportAttendance() {
+    public ResponseEntity<byte[]> exportAttendance(@RequestParam(required=false) java.time.LocalDate from, @RequestParam(required=false) java.time.LocalDate to) {
+        if (from==null) from=java.time.LocalDate.now(com.example.attendance.service.WorkdayService.ZONE).withDayOfMonth(1);
+        if (to==null) to=java.time.LocalDate.now(com.example.attendance.service.WorkdayService.ZONE);
+        com.example.attendance.service.WorkdayService.range(from,to);
         try {
-            byte[] data = reportService.exportAttendanceToExcel();
+            byte[] data = reportService.exportAttendanceToExcel(from,to);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Bang_Cham_Cong.xlsx\"")
                     .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))

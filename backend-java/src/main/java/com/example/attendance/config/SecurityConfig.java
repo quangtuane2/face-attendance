@@ -59,6 +59,10 @@ public class SecurityConfig {
                 .requestMatchers("/api/employees/next-code").permitAll() // preview mã NV (không nhạy cảm)
                 // Spring Boot error forwarding — phải permitAll để trả lỗi thật
                 .requestMatchers("/error").permitAll()
+                .requestMatchers("/api/users/**").hasRole("ADMIN")
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/employees/**").hasAnyRole("ADMIN", "TRUONG_PHONG", "PHO_PHONG")
+                .requestMatchers(org.springframework.http.HttpMethod.PUT, "/api/employees/**").hasAnyRole("ADMIN", "TRUONG_PHONG", "PHO_PHONG")
+                .requestMatchers(org.springframework.http.HttpMethod.DELETE, "/api/employees/**").hasRole("ADMIN")
                 // Tất cả còn lại cần xác thực
                 .anyRequest().authenticated()
             )

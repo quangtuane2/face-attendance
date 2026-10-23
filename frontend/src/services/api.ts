@@ -18,7 +18,7 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401 || err.response?.status === 403) {
+    if (err.response?.status === 401) {
       localStorage.removeItem('token')
       localStorage.removeItem('user')
       window.location.href = '/login'
@@ -29,7 +29,7 @@ api.interceptors.response.use(
 
 export default api
 
-//  Auth 
+//  Auth
 export const authApi = {
   login: (username: string, password: string) =>
     api.post<{ token: string; username: string; fullName: string; role: string }>(
@@ -37,7 +37,7 @@ export const authApi = {
     ),
 }
 
-// Employees 
+// Employees
 export const employeeApi = {
   getAll: (params?: { departmentId?: number; shiftId?: number }) =>
     api.get('/employees', { params }),
@@ -62,7 +62,7 @@ export const employeeApi = {
   },
 }
 
-// Departments 
+// Departments
 export const departmentApi = {
   getAll: () => api.get('/departments'),
   getTree: () => api.get('/departments/tree'),
@@ -71,7 +71,7 @@ export const departmentApi = {
   delete: (id: number) => api.delete(`/departments/${id}`),
 }
 
-//  Shifts 
+//  Shifts
 export const shiftApi = {
   getAll: () => api.get('/shifts'),
   create: (data: any) => api.post('/shifts', data),
@@ -191,16 +191,7 @@ export const kpiApi = {
     api.get(`/kpi/periods/${periodId}/scores/${employeeId}`),
   getHistory: (employeeId: number) => api.get(`/kpi/employees/${employeeId}/history`),
   calculateAll: (periodId: number) => api.post(`/kpi/periods/${periodId}/calculate`),
-  setManagerScore: (periodId: number, employeeId: number, managerScore: number) =>
-    api.patch(`/kpi/periods/${periodId}/manager-score`, { employeeId, managerScore }),
 
-  // Peer Reviews
-  getPeerReviews: (periodId: number, revieweeId?: number) =>
-    api.get(`/kpi/periods/${periodId}/peer-reviews`, { params: revieweeId ? { revieweeId } : {} }),
-  getMyReviews: (periodId: number, reviewerId: number) =>
-    api.get(`/kpi/periods/${periodId}/peer-reviews/by-reviewer/${reviewerId}`),
-  submitPeerReview: (periodId: number, data: any) =>
-    api.post(`/kpi/periods/${periodId}/peer-reviews`, data),
 }
 
 // AI Chat – gọi trực tiếp Python FastAPI (port 8000)
@@ -220,8 +211,8 @@ export const aiApi = {
 
 // Báo cáo (Reports) - Xuất file PDF / Excel
 export const reportApi = {
-  exportAttendanceExcel: () =>
-    api.get('/reports/attendance/excel', { responseType: 'blob' }),
+  exportAttendanceExcel: (params?: { from: string; to: string }) =>
+    api.get('/reports/attendance/excel', { params, responseType: 'blob' }),
   exportTasksExcel: (departmentId?: number) =>
     api.get('/reports/tasks/excel', { params: { departmentId }, responseType: 'blob' }),
   exportKpiPdf: (periodId: number) =>

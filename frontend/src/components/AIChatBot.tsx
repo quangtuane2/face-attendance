@@ -1,3 +1,4 @@
+import AppIcon from './AppIcon'
 import { useState, useRef, useEffect } from 'react'
 import { aiApi } from '../services/api'
 
@@ -8,7 +9,7 @@ interface Message {
   timestamp: Date
 }
 
-// Helpers 
+// Helpers
 const getCurrentUser = () => JSON.parse(localStorage.getItem('user') || '{}')
 
 // Simple markdown → HTML (hỗ trợ bold, italic, lists, headings)
@@ -131,35 +132,15 @@ export default function AIChatBot() {
   return (
     <>
       {/* Floating button */}
-      <button
-        onClick={() => setOpen(o => !o)}
-        style={{
-          position: 'fixed', bottom: 24, right: 24, zIndex: 9999,
-          width: 56, height: 56, borderRadius: '50%', border: 'none',
-          background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
-          color: '#fff', fontSize: 24, cursor: 'pointer',
-          boxShadow: '0 4px 20px rgba(99,102,241,0.5)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          transition: 'transform .2s, box-shadow .2s',
-        }}
-        onMouseEnter={e => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1.1)'
-            ; (e.currentTarget as HTMLElement).style.boxShadow = '0 6px 28px rgba(99,102,241,0.7)'
-        }}
-        onMouseLeave={e => {
-          (e.currentTarget as HTMLElement).style.transform = 'scale(1)'
-            ; (e.currentTarget as HTMLElement).style.boxShadow = '0 4px 20px rgba(99,102,241,0.5)'
-        }}
-        title="Trợ lý AI"
-      >
-        {open ? '✕' : '🤖'}
+      <button className="chat-launcher" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={open ? 'Đóng trợ lý' : 'Mở trợ lý'}>
+        <AppIcon symbol={open ? '✕' : '💬'} /><span>Trợ lý</span>
       </button>
 
       {/* Chat panel */}
       {open && (
         <div style={{
-          position: 'fixed', bottom: 90, right: 24, zIndex: 9998,
-          width: 380, height: 580,
+          position: 'fixed', bottom: 84, right: 24, zIndex: 210,
+          width: 'min(380px, calc(100vw - 32px))', height: 'min(580px, calc(100dvh - 110px))',
           background: 'var(--surface)',
           border: '1px solid var(--border)',
           borderRadius: 16,
@@ -171,7 +152,7 @@ export default function AIChatBot() {
 
           {/* Header */}
           <div style={{
-            background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+            background: '#334155',
             padding: '14px 16px',
             display: 'flex', alignItems: 'center', gap: 10,
           }}>
@@ -180,11 +161,11 @@ export default function AIChatBot() {
               background: 'rgba(255,255,255,0.2)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: 18,
-            }}>🤖</div>
+            }}><AppIcon symbol="🤖" /></div>
             <div style={{ flex: 1 }}>
               <div style={{ fontWeight: 700, fontSize: 14, color: '#fff' }}>Trợ lý AI</div>
               <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)' }}>
-                Powered by Google Gemini
+                Hỗ trợ công việc hằng ngày
               </div>
             </div>
             <button
@@ -195,7 +176,7 @@ export default function AIChatBot() {
                 color: '#fff', borderRadius: 8, padding: '4px 8px',
                 cursor: 'pointer', fontSize: 11, fontWeight: 600,
               }}
-            >🔄 Mới</button>
+            ><AppIcon symbol="🔄" /> Mới</button>
           </div>
 
           {/* Messages */}
@@ -211,17 +192,17 @@ export default function AIChatBot() {
                 {msg.role === 'ai' && (
                   <div style={{
                     width: 28, height: 28, borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                    background: 'var(--accent)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 13, marginRight: 6, flexShrink: 0, alignSelf: 'flex-end',
-                  }}>🤖</div>
+                  }}><AppIcon symbol="🤖" /></div>
                 )}
                 <div style={{ maxWidth: '80%' }}>
                   <div style={{
                     padding: '8px 12px', borderRadius: msg.role === 'user'
                       ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                     background: msg.role === 'user'
-                      ? 'linear-gradient(135deg, #6366f1, #8b5cf6)'
+                      ? 'var(--accent)'
                       : 'var(--surface-2)',
                     color: msg.role === 'user' ? '#fff' : 'var(--text)',
                     fontSize: 13, lineHeight: 1.5,
@@ -247,9 +228,9 @@ export default function AIChatBot() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{
                   width: 28, height: 28, borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                  background: 'var(--accent)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13,
-                }}>🤖</div>
+                }}><AppIcon symbol="🤖" /></div>
                 <div style={{
                   padding: '8px 14px', borderRadius: '14px 14px 14px 4px',
                   background: 'var(--surface-2)', border: '1px solid var(--border)',
@@ -258,7 +239,7 @@ export default function AIChatBot() {
                     {[0, 1, 2].map(i => (
                       <span key={i} style={{
                         width: 6, height: 6, borderRadius: '50%',
-                        background: '#6366f1', display: 'inline-block',
+                        background: '#2563eb', display: 'inline-block',
                         animation: `bounce 1s ease ${i * 0.15}s infinite`,
                       }} />
                     ))}
@@ -271,7 +252,7 @@ export default function AIChatBot() {
             {messages.filter(m => m.role === 'user').length === 0 && !loading && (
               <div style={{ marginTop: 4 }}>
                 <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  💡 Gợi ý nhanh:
+                  <AppIcon symbol="💡" /> Gợi ý nhanh:
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {suggestions.map(s => (
@@ -279,10 +260,10 @@ export default function AIChatBot() {
                       textAlign: 'left', background: 'var(--surface-2)',
                       border: '1px solid var(--border)', borderRadius: 8,
                       padding: '6px 10px', cursor: 'pointer',
-                      fontSize: 12, color: '#6366f1', fontWeight: 500,
+                      fontSize: 12, color: '#2563eb', fontWeight: 500,
                       transition: 'background .15s',
                     }}
-                      onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#eef2ff'}
+                      onMouseEnter={e => (e.currentTarget as HTMLElement).style.background = '#eff6ff'}
                       onMouseLeave={e => (e.currentTarget as HTMLElement).style.background = 'var(--surface-2)'}
                     >{s}</button>
                   ))}
@@ -313,19 +294,19 @@ export default function AIChatBot() {
                 fontFamily: 'inherit',
               }}
             />
-            <button
+            <button aria-label="Gửi"
               onClick={() => sendMessage()}
               disabled={!input.trim() || loading}
               style={{
                 padding: '8px 14px', borderRadius: 10, border: 'none',
                 background: input.trim() && !loading
-                  ? 'linear-gradient(135deg, #6366f1, #8b5cf6)'
+                  ? 'var(--accent)'
                   : 'var(--border)',
                 color: input.trim() && !loading ? '#fff' : 'var(--text-muted)',
                 cursor: input.trim() && !loading ? 'pointer' : 'not-allowed',
                 fontSize: 16, fontWeight: 600, transition: 'all .15s',
               }}
-            >➤</button>
+            ><AppIcon symbol="➤" /></button>
           </div>
         </div>
       )}

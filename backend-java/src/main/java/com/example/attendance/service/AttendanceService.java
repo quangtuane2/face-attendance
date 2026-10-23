@@ -27,6 +27,9 @@ import com.example.attendance.repository.EmployeeRepository;
 
 @Service
 public class AttendanceService {
+    @Autowired private AccessScope access;
+    @Autowired private WorkdayService workdays;
+    @Autowired private ScheduleService schedules;
     private static final Logger log = LoggerFactory.getLogger(AttendanceService.class);
 
     @Autowired private AiProxyService aiProxyService;
@@ -67,7 +70,7 @@ public class AttendanceService {
         float confidence = ((Number) aiResult.get("confidence")).floatValue();
 
         // Bước 3: Xác định loại chấm công (IN hay OUT)
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(WorkdayService.ZONE);
         LocalDateTime startOfDay = now.toLocalDate().atStartOfDay();
         LocalDateTime endOfDay = now.toLocalDate().atTime(LocalTime.MAX);
 
@@ -133,9 +136,8 @@ public class AttendanceService {
     }
 
     private AttendanceStatus calculateStatus(Employee employee, CheckType checkType, LocalDateTime now) {
-        if (employee.getShift() == null) return AttendanceStatus.UNKNOWN;
-
-        Shift shift = employee.getShift();
+        Shift shift = schedules.at(employee,now.toLocalDate());
+        if (shift == null) return AttendanceStatus.UNKNOWN;
         LocalTime currentTime = now.toLocalTime();
 
         if (checkType == CheckType.IN) {
@@ -170,23 +172,18 @@ public class AttendanceService {
     }
 
     public List<AttendanceLog> getLogs(Long employeeId, LocalDateTime from, LocalDateTime to) {
-        return attendanceLogRepository.findWithFilters(employeeId, from, to);
+        return attendanceLogRepository.findWithFilters(employeeId, from, to).stream().filter(l -> access.canRead(l.getEmployee())).toList();
     }
 
     public Map<String, Long> getDashboardStats() {
-        LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
-        LocalDateTime endOfDay = LocalDate.now().atTime(LocalTime.MAX);
-
-        long onTime = attendanceLogRepository.countByStatusAndDate(AttendanceStatus.ON_TIME, startOfDay, endOfDay);
-        long late = attendanceLogRepository.countByStatusAndDate(AttendanceStatus.LATE, startOfDay, endOfDay);
-        long total = employeeRepository.findByActiveTrue().size();
-
-        return Map.of(
-            "totalEmployees", total,
-            "presentOnTime", onTime,
-            "presentLate", late,
-            "absent", Math.max(0, total - onTime - late)
-        );
+        access.admin();
+        var today=LocalDate.now(WorkdayService.ZONE);
+        var rows=workdays.calendar(today,today);
+        var days=rows.stream().flatMap(r->r.days().stream()).toList();
+        long late=days.stream().filter(d->d.checkIn()!=null && d.late()).count();
+        long present=days.stream().filter(d->d.checkIn()!=null).count();
+        return Map.of("totalEmployees",(long)rows.size(),"presentOnTime",present-late,"presentLate",late,
+            "absent",days.stream().filter(d->d.status().equals("ABSENT")).count());
     }
 
     /**
@@ -194,25 +191,17 @@ public class AttendanceService {
      * Trả về list các object: { date, dayLabel, onTime, late, total }
      */
     public List<Map<String, Object>> getWeeklyStats() {
-        List<Map<String, Object>> result = new ArrayList<>();
-        String[] dayLabels = {"CN", "T2", "T3", "T4", "T5", "T6", "T7"};
-
-        for (int i = 6; i >= 0; i--) {
-            LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime from = date.atStartOfDay();
-            LocalDateTime to = date.atTime(LocalTime.MAX);
-
-            long onTime = attendanceLogRepository.countCheckInByStatusAndDay(AttendanceStatus.ON_TIME, from, to);
-            long late   = attendanceLogRepository.countCheckInByStatusAndDay(AttendanceStatus.LATE, from, to);
-            long total  = attendanceLogRepository.countCheckInByDay(from, to);
-
-            Map<String, Object> dayData = new LinkedHashMap<>();
-            dayData.put("date", date.toString());
-            dayData.put("day", dayLabels[date.getDayOfWeek().getValue() % 7]);
-            dayData.put("onTime", onTime);
-            dayData.put("late", late);
-            dayData.put("total", total);
-            result.add(dayData);
+        access.admin();
+        List<Map<String,Object>> result=new ArrayList<>();
+        LocalDate date=LocalDate.now(WorkdayService.ZONE);
+        while(result.size()<5) {
+            if(WorkdayService.weekday(date)) {
+                var days=workdays.calendar(date,date).stream().flatMap(r->r.days().stream()).toList();
+                long present=days.stream().filter(d->d.checkIn()!=null).count();
+                long late=days.stream().filter(d->d.checkIn()!=null && d.late()).count();
+                result.add(0,Map.of("date",date.toString(),"day","T"+(date.getDayOfWeek().getValue()+1),"onTime",present-late,"late",late,"total",present));
+            }
+            date=date.minusDays(1);
         }
         return result;
     }
@@ -221,6 +210,7 @@ public class AttendanceService {
      * Lấy N log chấm công gần nhất cho dashboard
      */
     public List<AttendanceLog> getRecentLogs(int limit) {
+        access.admin();
         return attendanceLogRepository.findRecentLogs(PageRequest.of(0, limit));
     }
 }

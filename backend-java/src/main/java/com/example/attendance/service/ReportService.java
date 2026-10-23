@@ -16,6 +16,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class ReportService {
+    @org.springframework.beans.factory.annotation.Autowired private AccessScope access;
 
     @Autowired
     private AttendanceLogRepository attendanceRepo;
@@ -31,55 +32,26 @@ public class ReportService {
     private KpiPeriodRepository kpiPeriodRepo;
 
     // --- XUẤT EXCEL: BẢNG CHẤM CÔNG ---
-    public byte[] exportAttendanceToExcel() throws Exception {
-        List<Employee> employees = employeeRepo.findAll();
-
-        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Bảng Chấm Công");
-
-            // Header style
-            CellStyle headerStyle = workbook.createCellStyle();
-            org.apache.poi.ss.usermodel.Font headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            headerStyle.setFont(headerFont);
-            headerStyle.setAlignment(HorizontalAlignment.CENTER);
-
-            // Create header row
-            Row headerRow = sheet.createRow(0);
-            String[] columns = { "Mã NV", "Họ và Tên", "Phòng ban", "Chức vụ", "Chuyên cần (%)" };
-            for (int i = 0; i < columns.length; i++) {
-                Cell cell = headerRow.createCell(i);
-                cell.setCellValue(columns[i]);
-                cell.setCellStyle(headerStyle);
+    @Autowired private WorkdayService workdays;
+    public byte[] exportAttendanceToExcel(java.time.LocalDate from, java.time.LocalDate to) throws Exception {
+        var rows=workdays.calendar(from,to);
+        try(Workbook workbook=new XSSFWorkbook();ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+            Sheet sheet=workbook.createSheet("Lịch công");
+            String[] columns={"Mã NV","Họ tên","Phòng ban","Ngày","Trạng thái","Giờ vào","Giờ ra","Đi trễ","Về sớm","Về muộn","Nguồn","Lý do"};
+            var header=sheet.createRow(0);
+            for(int i=0;i<columns.length;i++) header.createCell(i).setCellValue(columns[i]);
+            var names=java.util.Map.ofEntries(java.util.Map.entry("PRESENT","Có mặt"),java.util.Map.entry("LATE","Đi trễ"),
+                java.util.Map.entry("ABSENT","Vắng"),java.util.Map.entry("EXCUSED_ABSENCE","Nghỉ có phép"),java.util.Map.entry("INCOMPLETE","Thiếu lượt"),
+                java.util.Map.entry("PENDING","Chưa chấm công"),java.util.Map.entry("UPCOMING","Chưa đến ngày"),java.util.Map.entry("NO_SHIFT","Chưa phân ca"),java.util.Map.entry("NOT_EMPLOYED","Chưa có hồ sơ"));
+            int index=1;
+            for(var person:rows) for(var day:person.days()) {
+                var row=sheet.createRow(index++);
+                String[] values={person.employeeCode(),person.fullName(),person.department(),day.date().toString(),names.getOrDefault(day.status(),day.status()),
+                    day.checkIn()==null?"":day.checkIn().toString(),day.checkOut()==null?"":day.checkOut().toString(),day.late()?"Có":"",day.earlyLeave()?"Có":"",day.lateDeparture()?"Có":"",day.source(),day.reason()};
+                for(int i=0;i<values.length;i++) row.createCell(i).setCellValue(values[i]);
             }
-
-            // Fill data
-            int rowIdx = 1;
-            for (Employee emp : employees) {
-                Row row = sheet.createRow(rowIdx++);
-                row.createCell(0).setCellValue(emp.getEmployeeCode());
-                row.createCell(1).setCellValue(emp.getFullName());
-                row.createCell(2).setCellValue(emp.getDepartment() != null ? emp.getDepartment().getName() : "");
-                row.createCell(3).setCellValue(emp.getEmail() != null ? emp.getEmail() : "");
-
-                // Demo tính tỷ lệ chuyên cần (sẽ phải tính dựa trên log thực tế nếu có thời
-                // gian)
-                long totalLogs = attendanceRepo.findAll().stream()
-                        .filter(l -> l.getEmployee().getId().equals(emp.getId())).count();
-                long onTimeLogs = attendanceRepo.findAll().stream()
-                        .filter(l -> l.getEmployee().getId().equals(emp.getId())
-                                && l.getStatus() == AttendanceStatus.ON_TIME)
-                        .count();
-
-                double rate = totalLogs > 0 ? (double) onTimeLogs / totalLogs * 100 : 100;
-                row.createCell(4).setCellValue(String.format("%.2f%%", rate));
-            }
-
-            for (int i = 0; i < columns.length; i++)
-                sheet.autoSizeColumn(i);
-
-            workbook.write(out);
-            return out.toByteArray();
+            for(int i=0;i<columns.length;i++) sheet.setColumnWidth(i, i==11?12000:6000);
+            sheet.createFreezePane(0,1);workbook.write(out);return out.toByteArray();
         }
     }
 
@@ -133,7 +105,7 @@ public class ReportService {
     public byte[] exportKpiToPdf(Long periodId) throws Exception {
         KpiPeriod period = kpiPeriodRepo.findById(periodId).orElseThrow();
         List<KpiScore> scores = kpiScoreRepo.findAll().stream()
-                .filter(s -> s.getPeriod().getId().equals(periodId))
+                .filter(s -> s.getPeriod().getId().equals(periodId) && access.canRead(s.getEmployee()))
                 .collect(Collectors.toList());
 
         Document document = new Document();
@@ -152,11 +124,12 @@ public class ReportService {
         title.setSpacingAfter(20);
         document.add(title);
 
-        PdfPTable table = new PdfPTable(6);
+        document.add(new Paragraph("Chỉ số theo dõi nội bộ, không thay thế xếp loại công chức. Công thức mới: chuyên cần 30%, công việc 70%; thiếu thành phần thì chuẩn hóa trên thành phần có dữ liệu. Dòng công thức cũ giữ tổng lịch sử.", normalFont));
+        PdfPTable table = new PdfPTable(5);
         table.setWidthPercentage(100);
         table.setSpacingBefore(10f);
 
-        String[] headers = { "Mã NV", "Họ Tên", "Điểm CC", "Điểm Task", "Điểm 360", "Tổng Điểm" };
+        String[] headers = { "Mã NV", "Họ Tên", "Điểm CC", "Điểm công việc", "Tổng Điểm" };
         for (String h : headers) {
             PdfPCell cell = new PdfPCell(new Phrase(h, headerFont));
             cell.setHorizontalAlignment(Element.ALIGN_CENTER);
@@ -167,11 +140,11 @@ public class ReportService {
         for (KpiScore s : scores) {
             table.addCell(new Phrase(s.getEmployee().getEmployeeCode(), normalFont));
             table.addCell(new Phrase(s.getEmployee().getFullName(), normalFont));
-            table.addCell(new Phrase(String.format("%.2f", s.getAttendanceScore()), normalFont));
-            table.addCell(new Phrase(String.format("%.2f", s.getTaskScore()), normalFont));
-            table.addCell(new Phrase(String.format("%.2f", s.getPeerReviewScore()), normalFont));
+            table.addCell(new Phrase((s.getAttendanceScore()==null ? "N/A" : String.format("%.2f", s.getAttendanceScore())), normalFont));
+            table.addCell(new Phrase((s.getTaskScore()==null ? "N/A" : String.format("%.2f", s.getTaskScore())), normalFont));
 
-            PdfPCell totalCell = new PdfPCell(new Phrase(String.format("%.2f", s.getTotalScore()), headerFont));
+
+            PdfPCell totalCell = new PdfPCell(new Phrase((s.getTotalScore()==null ? "N/A" : String.format("%.2f", s.getTotalScore())), headerFont));
             table.addCell(totalCell);
         }
 

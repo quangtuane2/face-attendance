@@ -66,6 +66,10 @@ public class Employee {
     @PreUpdate
     protected void onUpdate() { this.updatedAt = LocalDateTime.now(); }
 
+    @Column(length=255) private String workArea;
+    public String getWorkArea() { return workArea; }
+    public void setWorkArea(String value) { workArea=value; }
+
     // ── Getters & Setters ─────────────────────────────────────
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

@@ -1,4 +1,7 @@
+import Modal from '../components/Modal'
+import AppIcon from '../components/AppIcon'
 import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { taskApi, employeeApi, departmentApi, reportApi, downloadBlob } from '../services/api'
 
 // Types
@@ -13,6 +16,7 @@ interface Task {
   status: TaskStatus
   progress: number
   dueDate?: string
+  startDate?: string
   creator?: { id: number; fullName: string }
   assignee?: { id: number; fullName: string }
   department?: { id: number; name: string }
@@ -26,11 +30,11 @@ interface Comment {
   createdAt: string
 }
 
-//  Helpers 
+//  Helpers
 const COLUMNS: { key: TaskStatus; label: string; color: string }[] = [
-  { key: 'NEW', label: 'Mới', color: '#6366f1' },
+  { key: 'NEW', label: 'Mới', color: '#2563eb' },
   { key: 'IN_PROGRESS', label: 'Đang làm', color: '#f59e0b' },
-  { key: 'REVIEW', label: 'Chờ duyệt', color: '#8b5cf6' },
+  { key: 'REVIEW', label: 'Chờ duyệt', color: '#0f766e' },
   { key: 'DONE', label: 'Hoàn thành', color: '#10b981' },
 ]
 
@@ -38,7 +42,7 @@ const PRIORITY_MAP: Record<Priority, { label: string; color: string; bg: string 
   LOW: { label: 'Thấp', color: '#64748b', bg: '#f1f5f9' },
   MEDIUM: { label: 'Trung bình', color: '#d97706', bg: '#fef3c7' },
   HIGH: { label: 'Cao', color: '#dc2626', bg: '#fee2e2' },
-  URGENT: { label: 'Khẩn cấp', color: '#7c3aed', bg: '#ede9fe' },
+  URGENT: { label: 'Khẩn cấp', color: '#0f766e', bg: '#f0fdfa' },
 }
 
 const fmtDate = (d?: string) => d ? new Date(d).toLocaleDateString('vi-VN') : '—'
@@ -72,6 +76,7 @@ export default function TasksPage() {
   const [editTask, setEditTask] = useState<Task | null>(null)
   const [form, setForm] = useState(emptyForm())
   const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
 
   // Detail panel – xem chi tiết + bình luận
   const [detailTask, setDetailTask] = useState<Task | null>(null)
@@ -115,14 +120,16 @@ export default function TasksPage() {
 
   useEffect(() => { load() }, [filterStatus, filterPriority])
 
-  // Open modal 
+  // Open modal
   const openCreate = () => {
     setEditTask(null)
-    setForm(emptyForm())
+    setForm({ ...emptyForm(), creatorId: String(getCurrentUser().employeeId || '') })
+    setFormError('')
     setShowModal(true)
   }
 
   const openEdit = (t: Task) => {
+    setFormError('')
     setEditTask(t)
     setForm({
       title: t.title,
@@ -132,17 +139,21 @@ export default function TasksPage() {
       creatorId: String(t.creator?.id || ''),
       assigneeId: String(t.assignee?.id || ''),
       departmentId: String(t.department?.id || ''),
-      startDate: '',
+      startDate: t.startDate || '',
       dueDate: t.dueDate || '',
       progress: t.progress,
     })
     setShowModal(true)
   }
 
-  //Save 
+  //Save
   const handleSave = async () => {
-    if (!form.title.trim()) { alert('Vui lòng nhập tiêu đề'); return }
-    if (!form.creatorId) { alert('Vui lòng chọn người giao'); return }
+    if (!form.title.trim()) { setFormError('Vui lòng nhập tiêu đề công việc.'); return }
+    if (!form.creatorId) { setFormError('Vui lòng chọn người giao công việc.'); return }
+    if (form.startDate && form.dueDate && form.dueDate < form.startDate) {
+      setFormError('Hạn hoàn thành phải bằng hoặc sau ngày bắt đầu.'); return
+    }
+    setFormError('')
     setSaving(true)
     try {
       const payload = {
@@ -156,7 +167,11 @@ export default function TasksPage() {
       if (editTask) await taskApi.update(editTask.id, payload)
       else await taskApi.create(payload)
       setShowModal(false)
+      setDetailTask(null)
+      toast.success(editTask ? 'Đã cập nhật công việc' : 'Đã tạo công việc')
       load()
+    } catch {
+      setFormError('Không thể lưu công việc. Vui lòng kiểm tra thông tin và thử lại.')
     } finally {
       setSaving(false)
     }
@@ -194,8 +209,8 @@ export default function TasksPage() {
   // Cập nhật tiến độ nhanh
   const handleProgressSave = async () => {
     if (!detailTask) return
-    await taskApi.updateProgress(detailTask.id, localProgress)
-    const updated = { ...detailTask, progress: localProgress }
+    const response = await taskApi.updateProgress(detailTask.id, localProgress)
+    const updated = response.data as Task
     setDetailTask(updated)
     setEditingProgress(false)
     // Cập nhật trong danh sách tasks
@@ -205,8 +220,8 @@ export default function TasksPage() {
   const submitComment = async () => {
     if (!newComment.trim() || !detailTask) return
     const user = JSON.parse(localStorage.getItem('user') || '{}')
-    // Tìm employee theo username/fullName (đơn giản dùng employee đầu tiên làm demo)
-    const emp = employees.find(e => e.fullName === user.fullName) || employees[0]
+    // Bình luận gắn với nhân viên đã liên kết tài khoản.
+    const emp = user.employeeId ? { id: user.employeeId } : null
     if (!emp) { alert('Không tìm thấy nhân viên để bình luận'); return }
     await taskApi.addComment(detailTask.id, emp.id, newComment)
     setNewComment('')
@@ -219,12 +234,12 @@ export default function TasksPage() {
 
   // RENDER
   return (
-    <div style={{ padding: '24px', height: '100%', boxSizing: 'border-box' }}>
+    <div className="workflow-page tasks-page">
 
       {/*  Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>✅ Công việc</h1>
+          <h1 className="page-title"><AppIcon symbol="✅" /> Công việc</h1>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13 }}>
             {isCHUYEN_VIEN()
               ? 'Danh sách công việc được giao cho bạn'
@@ -264,20 +279,20 @@ export default function TasksPage() {
               className={`btn ${view === 'kanban' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ borderRadius: 0, border: 'none' }}
               onClick={() => setView('kanban')}
-            >📊 Kanban</button>
+            ><AppIcon symbol="📊" /> Kanban</button>
             <button
               className={`btn ${view === 'list' ? 'btn-primary' : 'btn-secondary'}`}
               style={{ borderRadius: 0, border: 'none' }}
               onClick={() => setView('list')}
-            >☰ Danh sách</button>
+            ><AppIcon symbol="☰" /> Danh sách</button>
           </div>
           {isManager() && (
             <>
-              <button 
-                className="btn btn-secondary" 
+              <button
+                className="btn btn-secondary"
                 onClick={() => reportApi.exportTasksExcel().then(res => downloadBlob(res.data, 'Danh_Sach_Cong_Viec.xlsx'))}
               >
-                📊 Xuất Excel
+                <AppIcon symbol="📊" /> Xuất Excel
               </button>
               <button className="btn btn-primary" onClick={openCreate}>+ Tạo công việc</button>
             </>
@@ -287,18 +302,18 @@ export default function TasksPage() {
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>
-          ⏳ Đang tải...
+          <AppIcon symbol="⏳" /> Đang tải...
         </div>
       ) : (
-        <div style={{ display: 'flex', gap: 20, height: 'calc(100vh - 180px)' }}>
+        <div className="workflow-layout">
 
           {/* Main area */}
-          <div style={{ flex: 1, overflow: 'auto' }}>
+          <div className="workflow-main">
             {view === 'kanban' ? (
               /* KANBAN VIEW */
-              <div style={{ display: 'flex', gap: 16, minWidth: 900 }}>
+              <div className="kanban-board">
                 {COLUMNS.map(col => (
-                  <div key={col.key} style={{
+                  <div className="kanban-column" key={col.key} style={{
                     flex: 1, minWidth: 220,
                     background: 'var(--surface)',
                     border: '1px solid var(--border)',
@@ -308,7 +323,7 @@ export default function TasksPage() {
                     {/* Column header */}
                     <div style={{
                       padding: '12px 16px',
-                      borderBottom: '2px solid ' + col.color,
+                      borderBottom: '1px solid var(--border)',
                       display: 'flex', alignItems: 'center', gap: 8,
                     }}>
                       <span style={{
@@ -371,7 +386,7 @@ export default function TasksPage() {
                         >
                           <td style={{ padding: '10px 14px', fontWeight: 500, maxWidth: 240 }}>
                             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {over && <span title="Quá hạn">⚠️ </span>}{t.title}
+                              {over && <span title="Quá hạn"><AppIcon symbol="⚠️" /> </span>}{t.title}
                             </div>
                           </td>
                           <td style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text-muted)' }}>
@@ -402,8 +417,8 @@ export default function TasksPage() {
                           </td>
                           <td style={{ padding: '10px 14px' }} onClick={e => e.stopPropagation()}>
                             <div style={{ display: 'flex', gap: 4 }}>
-                              <button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={() => openEdit(t)}>✏️</button>
-                              <button className="btn btn-secondary btn-icon btn-sm" title="Xóa" onClick={() => handleDelete(t.id)}>🗑️</button>
+                              {isManager() && <><button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={() => openEdit(t)}><AppIcon symbol="✏️" /></button>
+                              <button className="btn btn-secondary btn-icon btn-sm" title="Xóa" onClick={() => handleDelete(t.id)}><AppIcon symbol="🗑️" /></button></>}
                             </div>
                           </td>
                         </tr>
@@ -422,7 +437,7 @@ export default function TasksPage() {
 
           {/* Detail Panel */}
           {detailTask && (
-            <div style={{
+            <div className="detail-panel" style={{
               width: 360, flexShrink: 0,
               background: 'var(--surface)',
               border: '1px solid var(--border)',
@@ -443,7 +458,7 @@ export default function TasksPage() {
                     }}>{PRIORITY_MAP[detailTask.priority].label}</span>
                   </div>
                 </div>
-                <button className="btn btn-secondary btn-icon btn-sm" onClick={() => setDetailTask(null)}>✕</button>
+                <button aria-label="Đóng" className="btn btn-secondary btn-icon btn-sm" onClick={() => setDetailTask(null)}><AppIcon symbol="✕" /></button>
               </div>
 
               {/* Panel body */}
@@ -461,7 +476,7 @@ export default function TasksPage() {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                     <span style={{ fontSize: 13, fontWeight: 600 }}>
-                      📊 Tiến độ: <span style={{ color: localProgress === 100 ? '#059669' : '#6366f1' }}>{editingProgress ? localProgress : detailTask.progress}%</span>
+                      <AppIcon symbol="📊" /> Tiến độ: <span style={{ color: localProgress === 100 ? '#059669' : '#2563eb' }}>{editingProgress ? localProgress : detailTask.progress}%</span>
                     </span>
                     {!editingProgress ? (
                       <button
@@ -472,7 +487,7 @@ export default function TasksPage() {
                     ) : (
                       <div style={{ display: 'flex', gap: 4 }}>
                         <button className="btn btn-secondary" style={{ fontSize: 11, padding: '2px 8px' }} onClick={() => setEditingProgress(false)}>Hủy</button>
-                        <button className="btn btn-primary"   style={{ fontSize: 11, padding: '2px 8px' }} onClick={handleProgressSave}>💾 Lưu</button>
+                        <button className="btn btn-primary"   style={{ fontSize: 11, padding: '2px 8px' }} onClick={handleProgressSave}><AppIcon symbol="💾" /> Lưu</button>
                       </div>
                     )}
                   </div>
@@ -482,7 +497,7 @@ export default function TasksPage() {
                     <div style={{
                       width: (editingProgress ? localProgress : detailTask.progress) + '%',
                       height: '100%',
-                      background: localProgress === 100 ? '#059669' : 'linear-gradient(90deg, #6366f1, #8b5cf6)',
+                      background: localProgress === 100 ? '#059669' : 'var(--accent)',
                       transition: 'width .2s',
                     }} />
                   </div>
@@ -493,7 +508,7 @@ export default function TasksPage() {
                       type="range" min={0} max={100} step={5}
                       value={localProgress}
                       onChange={e => setLocalProgress(Number(e.target.value))}
-                      style={{ width: '100%', accentColor: '#6366f1', cursor: 'pointer' }}
+                      style={{ width: '100%', accentColor: '#2563eb', cursor: 'pointer' }}
                     />
                   )}
 
@@ -505,9 +520,9 @@ export default function TasksPage() {
                           onClick={() => setLocalProgress(v)}
                           style={{
                             flex: 1, padding: '3px 0', fontSize: 11, cursor: 'pointer',
-                            border: `1px solid ${localProgress === v ? '#6366f1' : 'var(--border)'}`,
+                            border: `1px solid ${localProgress === v ? '#2563eb' : 'var(--border)'}`,
                             borderRadius: 4,
-                            background: localProgress === v ? '#6366f1' : 'var(--surface-2)',
+                            background: localProgress === v ? '#2563eb' : 'var(--surface-2)',
                             color: localProgress === v ? '#fff' : 'var(--text-muted)',
                           }}
                         >{v}%</button>
@@ -526,12 +541,12 @@ export default function TasksPage() {
 
                 {/* Chuyển trạng thái – mọi role đều thấy, CHUYEN_VIEN chỉ có IN_PROGRESS/REVIEW/DONE */}
                 <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>🔄 Cập nhật trạng thái</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}><AppIcon symbol="🔄" /> Cập nhật trạng thái</div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {COLUMNS
                       .filter(c => c.key !== detailTask.status)
                       // Chuyên viên không thể đặt lại thành NEW hoặc CANCELLED
-                      .filter(c => isManager() || !['NEW', 'CANCELLED'].includes(c.key))
+                      .filter(c => isManager() || !['NEW', 'CANCELLED', 'DONE'].includes(c.key))
                       .map(c => (
                         <button key={c.key}
                           className="btn btn-secondary"
@@ -550,20 +565,20 @@ export default function TasksPage() {
                 {/* Actions – chỉ Manager */}
                 {isManager() && (
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn btn-primary" style={{ flex: 1, fontSize: 13 }} onClick={() => openEdit(detailTask)}>✏️ Chỉnh sửa</button>
+                    <button className="btn btn-primary" style={{ flex: 1, fontSize: 13 }} onClick={() => openEdit(detailTask)}><AppIcon symbol="✏️" /> Chỉnh sửa</button>
                     <button
                       className="btn btn-secondary"
                       style={{ fontSize: 13, borderColor: '#dc2626', color: '#dc2626' }}
                       title="Hủy công việc (vẫn lưu trong hệ thống)"
                       onClick={() => handleDelete(detailTask.id)}
-                    >🚫 Hủy task</button>
+                    ><AppIcon symbol="🚫" /> Hủy task</button>
                   </div>
                 )}
 
                 {/* Comments */}
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
-                    💬 Bình luận {comments.length > 0 && `(${comments.length})`}
+                    <AppIcon symbol="💬" /> Bình luận {comments.length > 0 && `(${comments.length})`}
                   </div>
                   {loadingCmt ? (
                     <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Đang tải...</div>
@@ -614,43 +629,35 @@ export default function TasksPage() {
 
       {/* MODAL TẠO / SỬA TASK */}
       {showModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 1000,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-        }}>
-          <div style={{
-            background: 'var(--surface)', borderRadius: 16,
-            padding: '28px 32px', width: '100%', maxWidth: 540,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-            maxHeight: '90vh', overflowY: 'auto',
-          }}>
-            <h2 style={{ margin: '0 0 20px', fontSize: 18, fontWeight: 700 }}>
-              {editTask ? '✏️ Chỉnh sửa công việc' : '➕ Tạo công việc mới'}
-            </h2>
+        <Modal title={<>
+              {editTask ? "Chỉnh sửa công việc" : "Tạo công việc mới"}
+            </>} onClose={() => setShowModal(false)} busy={saving}>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+
+            {formError && <div role="alert" className="form-error">{formError}</div>}
+            <form id="task-form" onSubmit={event => { event.preventDefault(); handleSave() }} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
 
               {/* Tiêu đề */}
               <div>
-                <label className="form-label">Tiêu đề <span style={{ color: '#dc2626' }}>*</span></label>
-                <input className="form-control" placeholder="Nhập tiêu đề công việc..."
+                <label htmlFor="taskspage-field-1" className="form-label">Tiêu đề <span style={{ color: '#dc2626' }}>*</span></label>
+                <input id="taskspage-field-1" className="form-control" placeholder="Nhập tiêu đề công việc..."
                   value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
               </div>
 
               {/* Mô tả */}
               <div>
-                <label className="form-label">Mô tả</label>
-                <textarea className="form-control" placeholder="Mô tả chi tiết công việc..." rows={3}
+                <label htmlFor="taskspage-field-2" className="form-label">Mô tả</label>
+                <textarea id="taskspage-field-2" className="form-control" placeholder="Mô tả chi tiết công việc..." rows={3}
                   style={{ resize: 'vertical' }}
                   value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
               </div>
 
               {/* Row: Ưu tiên + Trạng thái */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <h3 className="form-section-title">Phân loại và phân công</h3>
+              <div className="form-grid">
                 <div>
-                  <label className="form-label">Mức độ ưu tiên</label>
-                  <select className="form-control" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value as Priority })}>
+                  <label htmlFor="taskspage-field-3" className="form-label">Mức độ ưu tiên</label>
+                  <select id="taskspage-field-3" className="form-control" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value as Priority })}>
                     <option value="LOW">Thấp</option>
                     <option value="MEDIUM">Trung bình</option>
                     <option value="HIGH">Cao</option>
@@ -658,8 +665,8 @@ export default function TasksPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Trạng thái</label>
-                  <select className="form-control" value={form.status} onChange={e => setForm({ ...form, status: e.target.value as TaskStatus })}>
+                  <label htmlFor="taskspage-field-4" className="form-label">Trạng thái</label>
+                  <select id="taskspage-field-4" className="form-control" value={form.status} onChange={e => setForm({ ...form, status: e.target.value as TaskStatus })}>
                     <option value="NEW">Mới</option>
                     <option value="IN_PROGRESS">Đang làm</option>
                     <option value="REVIEW">Chờ duyệt</option>
@@ -670,17 +677,17 @@ export default function TasksPage() {
               </div>
 
               {/* Row: Người giao + Người nhận */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className="form-grid">
                 <div>
-                  <label className="form-label">Người giao <span style={{ color: '#dc2626' }}>*</span></label>
-                  <select className="form-control" value={form.creatorId} onChange={e => setForm({ ...form, creatorId: e.target.value })}>
+                  <label htmlFor="taskspage-field-5" className="form-label">Người giao <span style={{ color: '#dc2626' }}>*</span></label>
+                  <select id="taskspage-field-5" className="form-control" value={form.creatorId} onChange={e => setForm({ ...form, creatorId: e.target.value })}>
                     <option value="">— Chọn —</option>
                     {employees.map(e => <option key={e.id} value={e.id}>{e.fullName}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="form-label">Người nhận</label>
-                  <select className="form-control" value={form.assigneeId} onChange={e => setForm({ ...form, assigneeId: e.target.value })}>
+                  <label htmlFor="taskspage-field-6" className="form-label">Người nhận</label>
+                  <select id="taskspage-field-6" className="form-control" value={form.assigneeId} onChange={e => setForm({ ...form, assigneeId: e.target.value })}>
                     <option value="">— Chọn —</option>
                     {employees.map(e => <option key={e.id} value={e.id}>{e.fullName}</option>)}
                   </select>
@@ -689,46 +696,46 @@ export default function TasksPage() {
 
               {/* Phòng ban */}
               <div>
-                <label className="form-label">Phòng ban</label>
-                <select className="form-control" value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}>
+                <label htmlFor="taskspage-field-7" className="form-label">Phòng ban</label>
+                <select id="taskspage-field-7" className="form-control" value={form.departmentId} onChange={e => setForm({ ...form, departmentId: e.target.value })}>
                   <option value="">— Chọn phòng ban —</option>
                   {departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               </div>
 
               {/* Row: Ngày bắt đầu + Deadline */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <h3 className="form-section-title">Thời gian và tiến độ</h3>
+              <div className="form-grid">
                 <div>
-                  <label className="form-label">Ngày bắt đầu</label>
-                  <input type="date" className="form-control"
+                  <label htmlFor="taskspage-field-8" className="form-label">Ngày bắt đầu</label>
+                  <input id="taskspage-field-8" type="date" className="form-control"
                     value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} />
                 </div>
                 <div>
-                  <label className="form-label">Deadline</label>
-                  <input type="date" className="form-control"
+                  <label htmlFor="taskspage-field-9" className="form-label">Hạn hoàn thành</label>
+                  <input id="taskspage-field-9" type="date" className="form-control"
                     value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })} />
                 </div>
               </div>
 
               {/* Tiến độ */}
               <div>
-                <label className="form-label">Tiến độ: {form.progress}%</label>
-                <input type="range" min={0} max={100} step={5}
+                <label htmlFor="taskspage-field-10" className="form-label">Tiến độ: {form.progress}%</label>
+                <input id="taskspage-field-10" type="range" min={0} max={100} step={5}
                   style={{ width: '100%', cursor: 'pointer' }}
                   value={form.progress} onChange={e => setForm({ ...form, progress: Number(e.target.value) })} />
               </div>
 
-            </div>
+            </form>
 
             {/* Actions */}
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
+            <div className="modal-actions">
               <button className="btn btn-secondary" onClick={() => setShowModal(false)} disabled={saving}>Hủy</button>
-              <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? '⏳ Đang lưu...' : (editTask ? '💾 Cập nhật' : '✅ Tạo công việc')}
+              <button className="btn btn-primary" form="task-form" type="submit" disabled={saving}>
+                {saving ? "Đang lưu..." : (editTask ? "Cập nhật" : "Tạo công việc")}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   )
@@ -749,6 +756,15 @@ function TaskCard({ task, onOpen, onEdit, onDelete, onMove, columns }: {
 
   return (
     <div
+      className="task-card"
+      role="button"
+      tabIndex={0}
+      aria-label={`Xem công việc ${task.title}`}
+      onKeyDown={event => {
+        if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault(); onOpen()
+        }
+      }}
       style={{
         background: 'var(--bg)',
         border: `1px solid ${over ? '#fca5a5' : 'var(--border)'}`,
@@ -773,11 +789,11 @@ function TaskCard({ task, onOpen, onEdit, onDelete, onMove, columns }: {
           fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 20,
           color: p.color, background: p.bg,
         }}>{p.label}</span>
-        {over && <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>⚠️ Quá hạn</span>}
+        {over && <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}><AppIcon symbol="⚠️" /> Quá hạn</span>}
       </div>
 
       {/* Title */}
-      <div style={{ fontWeight: 600, fontSize: 13, lineHeight: 1.4, marginBottom: 8 }}>
+      <div className="task-card-title" style={{ fontWeight: 600, fontSize: 13, lineHeight: 1.4, marginBottom: 8 }}>
         {task.title}
       </div>
 
@@ -792,25 +808,25 @@ function TaskCard({ task, onOpen, onEdit, onDelete, onMove, columns }: {
       )}
 
       {/* Meta */}
-      <div style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
-        <span>🙋 {task.assignee?.fullName || 'Chưa giao'}</span>
-        {task.dueDate && <span style={{ color: over ? '#dc2626' : undefined }}>📅 {fmtDate(task.dueDate)}</span>}
+      <div className="task-meta" style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', justifyContent: 'space-between' }}>
+        <span><AppIcon symbol="🙋" /> {task.assignee?.fullName || 'Chưa giao'}</span>
+        {task.dueDate && <span style={{ color: over ? '#dc2626' : undefined }}><AppIcon symbol="📅" /> {fmtDate(task.dueDate)}</span>}
       </div>
 
       {/* Action buttons */}
-      <div style={{ display: 'flex', gap: 4, marginTop: 8, justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
-        <button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={onEdit}>✏️</button>
-        <button className="btn btn-secondary btn-icon btn-sm" title="Xóa" onClick={onDelete}>🗑️</button>
-      </div>
+      {isManager() && <div style={{ display: 'flex', gap: 4, marginTop: 12, justifyContent: 'flex-end' }} onClick={e => e.stopPropagation()}>
+        <button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={onEdit}><AppIcon symbol="✏️" /></button>
+        <button className="btn btn-secondary btn-icon btn-sm" title="Hủy công việc" onClick={onDelete}><AppIcon symbol="🚫" /></button>
+      </div>}
     </div>
   )
 }
 
 function StatusBadge({ status }: { status: TaskStatus }) {
   const map: Record<TaskStatus, { label: string; color: string; bg: string }> = {
-    NEW: { label: 'Mới', color: '#6366f1', bg: '#eef2ff' },
+    NEW: { label: 'Mới', color: '#2563eb', bg: '#eff6ff' },
     IN_PROGRESS: { label: 'Đang làm', color: '#d97706', bg: '#fef3c7' },
-    REVIEW: { label: 'Chờ duyệt', color: '#7c3aed', bg: '#ede9fe' },
+    REVIEW: { label: 'Chờ duyệt', color: '#0f766e', bg: '#f0fdfa' },
     DONE: { label: 'Hoàn thành', color: '#059669', bg: '#d1fae5' },
     CANCELLED: { label: 'Đã hủy', color: '#64748b', bg: '#f1f5f9' },
     OVERDUE: { label: 'Quá hạn', color: '#dc2626', bg: '#fee2e2' },
@@ -826,7 +842,7 @@ function StatusBadge({ status }: { status: TaskStatus }) {
 function InfoRow({ icon, label, value }: { icon: string; label: string; value?: string }) {
   return (
     <div>
-      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>{icon} {label}</div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}><AppIcon symbol={icon} /> {label}</div>
       <div style={{ fontWeight: 500, fontSize: 13 }}>{value || '—'}</div>
     </div>
   )

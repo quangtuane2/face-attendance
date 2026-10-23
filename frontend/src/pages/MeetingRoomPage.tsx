@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { meetingApi } from '../services/api'
@@ -68,7 +69,7 @@ export default function MeetingRoomPage() {
         <button
           onClick={() => navigate('/meetings')}
           style={{
-            background: '#6366f1', color: '#fff', border: 'none', borderRadius: 10,
+            background: '#2563eb', color: '#fff', border: 'none', borderRadius: 10,
             padding: '12px 28px', cursor: 'pointer', fontWeight: 700, fontSize: 15,
           }}
         >
@@ -178,7 +179,7 @@ export default function MeetingRoomPage() {
       height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: '#0f172a', color: '#fff', flexDirection: 'column', gap: 16,
     }}>
-      <div style={{ fontSize: 48 }}>📅</div>
+      <div style={{ fontSize: 48 }}><AppIcon symbol="📅" /></div>
       <div style={{ fontSize: 18, fontWeight: 600 }}>Đang kết nối phòng họp...</div>
     </div>
   )
@@ -188,12 +189,12 @@ export default function MeetingRoomPage() {
       height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
       background: '#0f172a', color: '#fff', flexDirection: 'column', gap: 16,
     }}>
-      <div style={{ fontSize: 48 }}>❌</div>
+      <div style={{ fontSize: 48 }}><AppIcon symbol="❌" /></div>
       <div style={{ fontSize: 18 }}>{error}</div>
       <button
         onClick={() => navigate('/meetings')}
         style={{
-          background: '#6366f1', color: '#fff', border: 'none', borderRadius: 8,
+          background: '#2563eb', color: '#fff', border: 'none', borderRadius: 8,
           padding: '10px 24px', cursor: 'pointer', fontWeight: 600,
         }}
       >← Quay lại</button>
@@ -214,7 +215,7 @@ export default function MeetingRoomPage() {
       }}>
         {/* Logo + tên phòng */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 20 }}>🏛️</span>
+          <span style={{ fontSize: 20 }}><AppIcon symbol="🏛️" /></span>
           <div>
             <div style={{ color: '#f1f5f9', fontWeight: 700, fontSize: 14, lineHeight: 1.2 }}>
               {meeting?.title}
@@ -273,7 +274,7 @@ export default function MeetingRoomPage() {
             alignItems: 'center', justifyContent: 'center',
             flexDirection: 'column', gap: 16, color: '#94a3b8',
           }}>
-            <div style={{ fontSize: 40 }}>🎥</div>
+            <div style={{ fontSize: 40 }}><AppIcon symbol="🎥" /></div>
             <div style={{ fontSize: 16 }}>Đang tải phòng họp...</div>
             <div style={{ fontSize: 13, color: '#64748b' }}>
               Mã phòng: <strong style={{ fontFamily: 'monospace', color: '#818cf8' }}>{meeting?.roomCode}</strong>

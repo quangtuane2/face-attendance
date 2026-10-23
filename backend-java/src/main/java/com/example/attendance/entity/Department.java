@@ -40,6 +40,10 @@ public class Department {
     @PrePersist
     protected void onCreate() { this.createdAt = LocalDateTime.now(); }
 
+    private Boolean archived = false;
+    public Boolean getArchived() { return archived; }
+    public void setArchived(Boolean value) { archived=value; }
+
     // ── Getters & Setters ─────────────────────────────────────
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

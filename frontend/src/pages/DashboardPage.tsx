@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useEffect, useRef, useState } from 'react'
 import { attendanceApi } from '../services/api'
 import { format } from 'date-fns'
@@ -115,11 +116,11 @@ export default function DashboardPage() {
               onClick={handleExportCsv} disabled={exporting}
               style={{ padding: '0.4rem 0.9rem', fontSize: '0.82rem' }}
             >
-              {exporting ? '⏳ Đang xuất...' : '⬇️ Xuất CSV'}
+              {exporting ? "Đang xuất..." : '⬇️ Xuất CSV'}
             </button>
           </div>
           <a href="/checkin" className="btn btn-primary" id="goto-checkin">
-            📷 Mở màn hình chấm công
+            <AppIcon symbol="📷" /> Mở màn hình chấm công
           </a>
         </div>
       </div>
@@ -128,7 +129,7 @@ export default function DashboardPage() {
       <div className="grid-4 mb-6">
         {statCards.map((s) => (
           <div key={s.label} className={`stat-card ${s.color}`}>
-            <div className={`stat-icon ${s.color}`}>{s.icon}</div>
+            <div className={`stat-icon ${s.color}`}><AppIcon symbol={s.icon} /></div>
             <div>
               <div className="stat-value">{loading ? '...' : s.value}</div>
               <div className="stat-label">{s.label}</div>
@@ -165,7 +166,7 @@ export default function DashboardPage() {
       <div className="grid-2">
         {/* Biểu đồ 7 ngày — DATA THẬT */}
         <div className="card">
-          <h2 className="font-bold mb-4" style={{ fontSize: '1rem' }}>📊 Chấm công 7 ngày qua</h2>
+          <h2 className="font-bold mb-4" style={{ fontSize: '1rem' }}><AppIcon symbol="📊" /> Chấm công 7 ngày qua</h2>
           {loading ? (
             <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
               Đang tải...
@@ -198,7 +199,7 @@ export default function DashboardPage() {
 
         {/* Log gần đây — DATA THẬT */}
         <div className="card">
-          <h2 className="font-bold mb-4" style={{ fontSize: '1rem' }}>⚡ Chấm công gần đây</h2>
+          <h2 className="font-bold mb-4" style={{ fontSize: '1rem' }}><AppIcon symbol="⚡" /> Chấm công gần đây</h2>
           {loading ? (
             <p style={{ color: 'var(--text-muted)', textAlign: 'center', padding: '2rem 0' }}>Đang tải...</p>
           ) : recentLogs.length === 0 ? (

@@ -26,18 +26,12 @@ public class KpiScore {
     @JsonIgnoreProperties({"attendanceLogs","department","shift"})
     private Employee employee;
 
-    // 4 thành phần điểm (0–100)
+    // 2 thành phần điểm (0–100)
     @Column(name = "attendance_score",   precision = 5, scale = 2)
     private BigDecimal attendanceScore   = BigDecimal.ZERO;
 
     @Column(name = "task_score",         precision = 5, scale = 2)
     private BigDecimal taskScore         = BigDecimal.ZERO;
-
-    @Column(name = "peer_review_score",  precision = 5, scale = 2)
-    private BigDecimal peerReviewScore   = BigDecimal.ZERO;
-
-    @Column(name = "manager_score",      precision = 5, scale = 2)
-    private BigDecimal managerScore      = BigDecimal.ZERO;
 
     // Điểm tổng hợp có trọng số
     @Column(name = "total_score",        precision = 5, scale = 2)
@@ -55,21 +49,23 @@ public class KpiScore {
     // ─── Helpers ──────────────────────────────────────────
     /** Tính tổng điểm có trọng số và xếp loại */
     public void computeTotal() {
-        // Trọng số: Chuyên cần 30%, Task 40%, Đồng nghiệp 15%, Cấp trên 15%
-        double total =
-            attendanceScore.doubleValue()  * 0.30 +
-            taskScore.doubleValue()        * 0.40 +
-            peerReviewScore.doubleValue()  * 0.15 +
-            managerScore.doubleValue()     * 0.15;
-
-        this.totalScore    = BigDecimal.valueOf(Math.round(total * 100.0) / 100.0);
+        // Operational index only. A missing component is N/A, never an automatic 100.
+        double weight = (attendanceScore == null ? 0 : .3) + (taskScore == null ? 0 : .7);
+        double total = weight == 0 ? 0 : ((attendanceScore == null ? 0 : attendanceScore.doubleValue() * .3)
+            + (taskScore == null ? 0 : taskScore.doubleValue() * .7)) / weight;
+        this.totalScore = weight == 0 ? null : BigDecimal.valueOf(Math.round(total * 100.0) / 100.0);
+        this.formulaVersion = 2;
         this.calculatedAt  = LocalDateTime.now();
 
-        if      (total >= 90) this.rank = KpiRank.EXCELLENT;
+        if (weight == 0) this.rank = null;
+        else if (total >= 90) this.rank = KpiRank.EXCELLENT;
         else if (total >= 70) this.rank = KpiRank.GOOD;
         else if (total >= 50) this.rank = KpiRank.AVERAGE;
         else                  this.rank = KpiRank.POOR;
     }
+
+    private Integer formulaVersion;
+    public Integer getFormulaVersion() { return formulaVersion; }
 
     // Getters & Setters
     public Long getId() { return id; }
@@ -82,10 +78,6 @@ public class KpiScore {
     public void setAttendanceScore(BigDecimal v) { this.attendanceScore = v; }
     public BigDecimal getTaskScore() { return taskScore; }
     public void setTaskScore(BigDecimal v) { this.taskScore = v; }
-    public BigDecimal getPeerReviewScore() { return peerReviewScore; }
-    public void setPeerReviewScore(BigDecimal v) { this.peerReviewScore = v; }
-    public BigDecimal getManagerScore() { return managerScore; }
-    public void setManagerScore(BigDecimal v) { this.managerScore = v; }
     public BigDecimal getTotalScore() { return totalScore; }
     public void setTotalScore(BigDecimal v) { this.totalScore = v; }
     public KpiRank getRank() { return rank; }

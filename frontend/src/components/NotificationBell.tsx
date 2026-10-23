@@ -1,3 +1,4 @@
+import AppIcon from './AppIcon'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -141,7 +142,7 @@ export default function NotificationBell() {
                 style={{ background: TYPE_COLOR[n.type] }} />
               <div className="notif-item-icon"
                 style={{ background: `color-mix(in srgb, ${TYPE_COLOR[n.type]} 15%, transparent)` }}>
-                {TYPE_ICON[n.type] || '🔔'}
+                <AppIcon symbol={TYPE_ICON[n.type] || "🔔"} />
               </div>
               <div className="notif-item-content">
                 <div className="notif-item-title">{n.title}</div>
@@ -176,7 +177,7 @@ export default function NotificationBell() {
         title={`Thông báo${unreadCount > 0 ? ` (${unreadCount})` : ''}`}
       >
         {unreadCount > 0 && <span className="notif-ripple" />}
-        <span className="notif-bell-icon">🔔</span>
+        <span className="notif-bell-icon"><AppIcon symbol="🔔" /></span>
         {unreadCount > 0 && (
           <span className="notif-badge" id="notif-badge">
             {unreadCount > 99 ? '99+' : unreadCount}

@@ -1,166 +1,175 @@
 import { useEffect, useState } from 'react'
-import { departmentApi } from '../services/api'
+import { Building2, Pencil, Users } from 'lucide-react'
+import api, { departmentApi } from '../services/api'
+import Modal from '../components/Modal'
 import toast from 'react-hot-toast'
 
-interface Department {
+type Member = {
   id: number
-  name: string
-  description: string
-  children?: Department[]
-  manager?: { fullName: string }
-  parent?: { id: number }
+  employeeCode: string
+  fullName: string
+  role: string
+  workArea: string | null
+  shift: string
 }
-
-function DeptNode({ dept, level = 0, onEdit, onDelete }: {
-  dept: Department
-  level?: number
-  onEdit: (d: Department) => void
-  onDelete: (d: Department) => void
-}) {
-  const [expanded, setExpanded] = useState(true)
-  const hasChildren = (dept.children?.length ?? 0) > 0
-
-  return (
-    <div style={{ marginLeft: level * 24 }}>
-      <div className="flex items-center gap-3" style={{
-        padding: '0.75rem 1rem',
-        background: 'var(--bg-card)',
-        border: '1px solid var(--border)',
-        borderRadius: 'var(--radius-sm)',
-        marginBottom: 8,
-        transition: 'all 0.2s',
-      }}>
-        {hasChildren && (
-          <button onClick={() => setExpanded(v => !v)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '1rem', padding: 0 }}>
-            {expanded ? '▾' : '▸'}
-          </button>
-        )}
-        {!hasChildren && <div style={{ width: 20 }} />}
-
-        <div style={{
-          width: 36, height: 36, borderRadius: 8,
-          background: `hsl(${(dept.id * 47) % 360}, 70%, 50%)`,
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: '1rem', flexShrink: 0, opacity: 0.85,
-        }}>
-          {level === 0 ? '🏢' : level === 1 ? '📂' : '👥'}
-        </div>
-
-        <div style={{ flex: 1 }}>
-          <div className="font-semibold" style={{ fontSize: '0.9rem' }}>{dept.name}</div>
-          {dept.description && <div className="text-xs text-muted">{dept.description}</div>}
-          {dept.manager && <div className="text-xs" style={{ color: 'var(--accent)' }}>👤 {dept.manager.fullName}</div>}
-        </div>
-
-        <div className="flex gap-2">
-          <button className="btn btn-sm btn-secondary" onClick={() => onEdit(dept)}>✏️</button>
-          <button className="btn btn-sm btn-danger" onClick={() => onDelete(dept)}>🗑️</button>
-        </div>
-      </div>
-      {expanded && hasChildren && dept.children!.map(child => (
-        <DeptNode key={child.id} dept={child} level={level + 1} onEdit={onEdit} onDelete={onDelete} />
-      ))}
-    </div>
-  )
-}
-
+type Team = { id: number; name: string; description: string; members: Member[] }
 export default function DepartmentsPage() {
-  const [tree, setTree] = useState<Department[]>([])
+  const admin = JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN'
+  const [teams, setTeams] = useState<Team[]>([])
+  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
-  const [showModal, setShowModal] = useState(false)
-  const [editTarget, setEditTarget] = useState<any>(null)
-  const [allDepts, setAllDepts] = useState<Department[]>([])
-  const [form, setForm] = useState({ name: '', description: '', parentId: '' })
-
-  const load = () => {
+  const [busy, setBusy] = useState(false)
+  const [edit, setEdit] = useState<Team | null>(null)
+  const load = async () => {
     setLoading(true)
-    Promise.all([departmentApi.getTree(), departmentApi.getAll()])
-      .then(([t, a]) => { setTree(t.data); setAllDepts(a.data) })
-      .finally(() => setLoading(false))
-  }
-  useEffect(() => { load() }, [])
-
-  const openCreate = () => {
-    setEditTarget(null)
-    setForm({ name: '', description: '', parentId: '' })
-    setShowModal(true)
-  }
-  const openEdit = (d: Department) => {
-    setEditTarget(d)
-    setForm({ name: d.name, description: d.description || '', parentId: d.parent?.id?.toString() || '' })
-    setShowModal(true)
-  }
-  const handleSubmit = async () => {
-    const payload = {
-      name: form.name,
-      description: form.description,
-      parent: form.parentId ? { id: Number(form.parentId) } : null,
-    }
     try {
-      if (editTarget) { await departmentApi.update(editTarget.id, payload); toast.success('Cập nhật thành công') }
-      else { await departmentApi.create(payload); toast.success('Thêm phòng ban thành công') }
-      setShowModal(false); load()
-    } catch { toast.error('Có lỗi xảy ra') }
+      const r = await api.get<Team[]>('/departments/roster')
+      setTeams(r.data)
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không tải được cơ cấu phòng ban')
+    } finally {
+      setLoading(false)
+    }
   }
-  const handleDelete = async (d: Department) => {
-    if (!confirm(`Xóa phòng ban "${d.name}"?`)) return
-    try { await departmentApi.delete(d.id); toast.success('Đã xóa'); load() }
-    catch { toast.error('Không thể xóa (có nhân viên đang thuộc phòng ban này)') }
-  }
-
+  useEffect(() => {
+    load()
+  }, [])
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Sơ đồ phòng ban</h1>
-          <p className="page-subtitle">Cây phân cấp tổ chức</p>
+          <h1 className="page-title">Phòng ban & nhân sự</h1>
         </div>
-        <button id="btn-add-dept" className="btn btn-primary" onClick={openCreate}>➕ Thêm phòng ban</button>
+        {admin && teams.length !== 3 && (
+          <button
+            disabled={busy}
+            className="btn btn-secondary"
+            onClick={async () => {
+              setBusy(true)
+              try {
+                const r = await api.post('/departments/standardize')
+                toast.success(r.data.message)
+                await load()
+              } catch (e: any) {
+                setError(e.response?.data?.message || 'Không thể chuẩn hóa')
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Áp dụng cơ cấu 3 phòng
+          </button>
+        )}
       </div>
-
-      <div className="card">
-        {loading ? (
-          <div className="text-center text-muted" style={{ padding: '2rem' }}>Đang tải...</div>
-        ) : tree.length === 0 ? (
-          <div className="text-center text-muted" style={{ padding: '2rem' }}>Chưa có phòng ban nào</div>
-        ) : tree.map(dept => (
-          <DeptNode key={dept.id} dept={dept} onEdit={openEdit} onDelete={handleDelete} />
-        ))}
-      </div>
-
-      {showModal && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">{editTarget ? '✏️ Sửa phòng ban' : '➕ Thêm phòng ban'}</h2>
-              <button className="btn btn-icon btn-secondary" onClick={() => setShowModal(false)}>✕</button>
-            </div>
-            <div className="flex flex-col gap-4">
-              <div className="form-group">
-                <label className="form-label">Tên phòng ban *</label>
-                <input className="form-input" placeholder="Phòng Kỹ Thuật" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      {loading ? (
+        <p>Đang tải…</p>
+      ) : (
+        <div className="department-roster">
+          {teams.map((team) => (
+            <section className="card team-card" key={team.id}>
+              <header>
+                <div className="team-icon">
+                  <Building2 size={24} />
+                </div>
+                <div>
+                  <h2>{team.name}</h2>
+                  <p>{team.description}</p>
+                </div>
+                {admin && (
+                  <button
+                    className="btn btn-secondary btn-icon"
+                    aria-label={`Sửa ${team.name}`}
+                    onClick={() => {
+                      setEdit(team)
+                      setError('')
+                    }}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                )}
+              </header>
+              <div className="team-count">
+                <Users size={16} /> {team.members.length} nhân sự
               </div>
-              <div className="form-group">
-                <label className="form-label">Mô tả</label>
-                <input className="form-input" placeholder="Mô tả ngắn..." value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Phòng ban cấp cha (nếu có)</label>
-                <select className="form-input" value={form.parentId} onChange={e => setForm(f => ({ ...f, parentId: e.target.value }))}>
-                  <option value="">— Không có (cấp gốc) —</option>
-                  {allDepts.filter(d => !editTarget || d.id !== editTarget.id)
-                    .map((d: Department) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </div>
-              <div className="flex gap-3" style={{ justifyContent: 'flex-end' }}>
-                <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Hủy</button>
-                <button id="btn-save-dept" className="btn btn-primary" onClick={handleSubmit}>
-                  {editTarget ? '💾 Lưu' : '➕ Tạo'}
-                </button>
-              </div>
-            </div>
-          </div>
+              {team.members.length === 0 ? (
+                <p className="form-hint">Chưa phân công nhân sự. Cập nhật phòng ban trong hồ sơ nhân viên.</p>
+              ) : (
+                team.members.map((m) => (
+                  <div className="team-member" key={m.id}>
+                    <div className="avatar-circle">{m.fullName.charAt(0)}</div>
+                    <div>
+                      <strong>{m.fullName}</strong>
+                      <small>
+                        {m.employeeCode} · {m.role}
+                      </small>
+                      {m.workArea && <small>Lĩnh vực: {m.workArea}</small>}
+                      <small>{m.shift}</small>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          ))}
         </div>
+      )}
+      {edit && (
+        <Modal title="Thông tin phòng ban" onClose={() => setEdit(null)} busy={busy}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              setBusy(true)
+              try {
+                await departmentApi.update(edit.id, { name: edit.name, description: edit.description })
+                setEdit(null)
+                await load()
+                toast.success('Đã lưu')
+              } catch (e: any) {
+                setError(e.response?.data?.message || 'Không thể lưu')
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            <label>
+              Tên phòng *
+              <input
+                required
+                maxLength={100}
+                className="form-input"
+                value={edit.name}
+                onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Lĩnh vực phụ trách
+              <textarea
+                className="form-input"
+                maxLength={255}
+                rows={3}
+                value={edit.description}
+                onChange={(e) => setEdit({ ...edit, description: e.target.value })}
+              />
+            </label>
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn btn-secondary" onClick={() => setEdit(null)}>
+                Hủy
+              </button>
+              <button disabled={busy} className="btn btn-primary">
+                Lưu
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   )

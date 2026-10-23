@@ -1,3 +1,5 @@
+import Modal from '../components/Modal'
+import AppIcon from '../components/AppIcon'
 import { useEffect, useState } from 'react'
 import { employeeApi, departmentApi, shiftApi } from '../services/api'
 import toast from 'react-hot-toast'
@@ -15,7 +17,7 @@ export default function EmployeesPage() {
 
   const [form, setForm] = useState({
     fullName: '', email: '', phone: '',
-    departmentId: '', shiftId: ''
+    departmentId: '', shiftId: '', workArea: ''
   })
 
   const load = () => {
@@ -35,7 +37,7 @@ export default function EmployeesPage() {
 
   const openCreate = () => {
     setEditTarget(null)
-    setForm({ fullName: '', email: '', phone: '', departmentId: '', shiftId: '' })
+    setForm({ fullName: '', email: '', phone: '', departmentId: '', shiftId: '', workArea: '' })
     // Fetch mã NV tiếp theo
     employeeApi.getNextCode()
       .then(r => setNextCode(r.data.code))
@@ -49,6 +51,7 @@ export default function EmployeesPage() {
       fullName: emp.fullName,
       email: emp.email || '',
       phone: emp.phone || '',
+      workArea: emp.workArea || '',
       departmentId: emp.department?.id || '',
       shiftId: emp.shift?.id || '',
     })
@@ -67,6 +70,7 @@ export default function EmployeesPage() {
       fullName: form.fullName,
       email: form.email,
       phone: form.phone,
+      workArea: form.workArea,
       department: form.departmentId ? { id: Number(form.departmentId) } : null,
       shift: form.shiftId ? { id: Number(form.shiftId) } : null,
     }
@@ -81,7 +85,7 @@ export default function EmployeesPage() {
       setShowModal(false)
       load()
     } catch (e: any) {
-      toast.error(e.response?.data?.error || 'Có lỗi xảy ra')
+      toast.error(e.response?.data?.message || e.response?.data?.error || 'Có lỗi xảy ra')
     }
   }
 
@@ -108,7 +112,7 @@ export default function EmployeesPage() {
           <p className="page-subtitle">{employees.length} nhân viên trong hệ thống</p>
         </div>
         <button id="btn-add-employee" className="btn btn-primary" onClick={openCreate}>
-          ➕ Thêm nhân viên
+          <AppIcon symbol="➕" /> Thêm nhân viên
         </button>
       </div>
 
@@ -116,7 +120,7 @@ export default function EmployeesPage() {
       <div className="flex gap-3 mb-4">
         <input
           className="form-input"
-          placeholder="🔍 Tìm theo tên, mã nhân viên..."
+          placeholder="Tìm theo tên, mã nhân viên..."
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={{ maxWidth: 300 }}
@@ -157,16 +161,16 @@ export default function EmployeesPage() {
                 <td>{emp.shift?.name || '—'}</td>
                 <td>
                   <span className={`badge ${emp.faceEnrolled ? 'badge-success' : 'badge-muted'}`}>
-                    {emp.faceEnrolled ? '✅ Đã đăng ký' : '⚪ Chưa đăng ký'}
+                    {emp.faceEnrolled ? "Đã đăng ký" : '⚪ Chưa đăng ký'}
                   </span>
                 </td>
                 <td>
                   <div className="flex gap-2">
                     <a href={`/employees/${emp.id}/enroll`} className="btn btn-sm btn-accent" style={{ textDecoration: 'none', background: 'var(--accent-glow)', color: 'var(--accent)', border: '1px solid var(--accent)' }}>
-                      📷
+                      <AppIcon symbol="📷" />
                     </a>
-                    <button className="btn btn-sm btn-secondary" onClick={() => openEdit(emp)}>✏️</button>
-                    <button className="btn btn-sm btn-danger" onClick={() => handleDelete(emp.id, emp.fullName)}>🗑️</button>
+                    <button aria-label="Chỉnh sửa" className="btn btn-sm btn-secondary" onClick={() => openEdit(emp)}><AppIcon symbol="✏️" /></button>
+                    {JSON.parse(localStorage.getItem('user') || '{}').role === 'ADMIN' && <button aria-label="Xóa" className="btn btn-sm btn-danger" onClick={() => handleDelete(emp.id, emp.fullName)}><AppIcon symbol="🗑️" /></button>}
                   </div>
                 </td>
               </tr>
@@ -177,12 +181,8 @@ export default function EmployeesPage() {
 
       {/* Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
-          <div className="modal">
-            <div className="modal-header">
-              <h2 className="modal-title">{editTarget ? '✏️ Sửa nhân viên' : '➕ Thêm nhân viên'}</h2>
-              <button className="btn btn-icon btn-secondary" onClick={() => setShowModal(false)}>✕</button>
-            </div>
+        <Modal title={<>{editTarget ? "Sửa nhân viên" : "Thêm nhân viên"}</>} onClose={() => setShowModal(false)}>
+
             <div className="flex flex-col gap-4">
               {/* Mã NV: tự động khi tạo mới, chỉ đọc khi sửa */}
               <div className="flex gap-4 items-center" style={{
@@ -200,44 +200,45 @@ export default function EmployeesPage() {
                 </div>
               </div>
               <div className="form-group">
-                <label className="form-label">Họ và tên *</label>
-                <input className="form-input" placeholder="Nguyễn Văn A" value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} />
+                <label htmlFor="employeespage-field-1" className="form-label">Họ và tên *</label>
+                <input id="employeespage-field-1" className="form-input" placeholder="Nguyễn Văn A" value={form.fullName} onChange={e => setForm(f => ({ ...f, fullName: e.target.value }))} />
               </div>
               <div className="grid-2">
                 <div className="form-group">
-                  <label className="form-label">Email</label>
-                  <input className="form-input" type="email" placeholder="email@company.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+                  <label htmlFor="employeespage-field-2" className="form-label">Email</label>
+                  <input id="employeespage-field-2" className="form-input" type="email" placeholder="email@company.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Số điện thoại</label>
-                  <input className="form-input" placeholder="0901234567" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
+                  <label htmlFor="employeespage-field-3" className="form-label">Số điện thoại</label>
+                  <input id="employeespage-field-3" className="form-input" placeholder="0901234567" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
                 </div>
               </div>
               <div className="grid-2">
                 <div className="form-group">
-                  <label className="form-label">Phòng ban</label>
-                  <select className="form-input" value={form.departmentId} onChange={e => setForm(f => ({ ...f, departmentId: e.target.value }))}>
+                  <label htmlFor="employeespage-field-4" className="form-label">Phòng ban</label>
+                  <select id="employeespage-field-4" className="form-input" value={form.departmentId} onChange={e => setForm(f => ({ ...f, departmentId: e.target.value }))}>
                     <option value="">— Chọn phòng ban —</option>
                     {departments.map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Ca làm việc</label>
-                  <select className="form-input" value={form.shiftId} onChange={e => setForm(f => ({ ...f, shiftId: e.target.value }))}>
+                  <label htmlFor="employeespage-field-5" className="form-label">Ca làm việc</label>
+                  <select id="employeespage-field-5" className="form-input" value={form.shiftId} onChange={e => setForm(f => ({ ...f, shiftId: e.target.value }))}>
                     <option value="">— Chọn ca —</option>
                     {shifts.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
                   </select>
                 </div>
               </div>
+              <p className="form-hint">Thay đổi ca có hiệu lực từ ngày làm việc kế tiếp; lịch công cũ giữ ca tại thời điểm đó.</p>
+              <label className="form-label">Lĩnh vực công tác<input className="form-input" maxLength={255} placeholder="Ví dụ: Tư pháp, Văn thư…" value={form.workArea} onChange={e=>setForm({...form,workArea:e.target.value})}/></label>
               <div className="flex gap-3 mt-2" style={{ justifyContent: 'flex-end' }}>
                 <button className="btn btn-secondary" onClick={() => setShowModal(false)}>Hủy</button>
                 <button id="btn-save-employee" className="btn btn-primary" onClick={handleSubmit}>
-                  {editTarget ? '💾 Lưu thay đổi' : '➕ Thêm mới'}
+                  {editTarget ? "Lưu thay đổi" : "Thêm mới"}
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   )

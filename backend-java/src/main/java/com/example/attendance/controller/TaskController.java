@@ -29,6 +29,7 @@ import com.example.attendance.service.NotificationService;
 @RestController
 @RequestMapping("/api/tasks")
 public class TaskController {
+    @Autowired private com.example.attendance.service.AccessScope access;
 
     @Autowired private TaskRepository taskRepository;
     @Autowired private TaskCommentRepository taskCommentRepository;
@@ -67,7 +68,7 @@ public class TaskController {
         Task.Priority   p = parseEnum(Task.Priority.class,   priority);
 
         return ResponseEntity.ok(
-            taskRepository.findWithFilters(s, p, assigneeId, departmentId, creatorId)
+            taskRepository.findWithFilters(s, p, assigneeId, departmentId, creatorId).stream().filter(this::canRead).toList()
         );
     }
 
@@ -75,13 +76,14 @@ public class TaskController {
     @GetMapping("/{id}")
     public ResponseEntity<Task> getById(@PathVariable Long id) {
         return taskRepository.findById(id)
-                .map(ResponseEntity::ok)
+                .map(t -> { read(t); return ResponseEntity.ok(t); })
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** POST /api/tasks  –  Tạo task mới */
     @PostMapping
     public ResponseEntity<?> create(@RequestBody TaskRequest req) {
+        manager(); validateAssignment(req);
         if (req.title() == null || req.title().isBlank())
             return ResponseEntity.badRequest().body(Map.of("error", "Tiêu đề không được để trống"));
 
@@ -110,6 +112,7 @@ public class TaskController {
         if (req.departmentId() != null)
             departmentRepository.findById(req.departmentId()).ifPresent(task::setDepartment);
 
+        if(task.getStatus()==Task.TaskStatus.DONE) {task.setProgress(100);task.setCompletedAt(LocalDateTime.now());}
         Task saved = taskRepository.save(task);
         // Gửi thông báo real-time nếu có người được giao việc
         if (saved.getAssignee() != null) {
@@ -121,7 +124,9 @@ public class TaskController {
     /** PUT /api/tasks/{id}  –  Cập nhật task */
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody TaskRequest req) {
+        manager(); validateAssignment(req);
         return taskRepository.findById(id).map(task -> {
+            read(task);
             if (req.title() != null && !req.title().isBlank())
                 task.setTitle(req.title().trim());
             if (req.description() != null)
@@ -130,12 +135,7 @@ public class TaskController {
                 task.setTaskType(Task.TaskType.valueOf(req.taskType()));
             if (req.priority() != null)
                 task.setPriority(Task.Priority.valueOf(req.priority()));
-            if (req.status() != null) {
-                task.setStatus(Task.TaskStatus.valueOf(req.status()));
-                // Tự động ghi thời gian hoàn thành
-                if (Task.TaskStatus.DONE.name().equals(req.status()) && task.getCompletedAt() == null)
-                    task.setCompletedAt(LocalDateTime.now());
-            }
+            if (req.status()!=null) changeStatus(task,req.status());
             if (req.startDate() != null) task.setStartDate(LocalDate.parse(req.startDate()));
             if (req.dueDate()   != null) task.setDueDate(LocalDate.parse(req.dueDate()));
             if (req.progress()  != null) task.setProgress(req.progress());
@@ -165,9 +165,12 @@ public class TaskController {
             return ResponseEntity.badRequest().body(Map.of("error", "Thiếu trường status"));
 
         return taskRepository.findById(id).map(task -> {
-            task.setStatus(Task.TaskStatus.valueOf(newStatus));
-            if (Task.TaskStatus.DONE.name().equals(newStatus) && task.getCompletedAt() == null)
-                task.setCompletedAt(LocalDateTime.now());
+            read(task);
+            if(access.user().getRole()==com.example.attendance.entity.UserRole.CHUYEN_VIEN) {
+                if(task.getAssignee()==null || !task.getAssignee().getId().equals(access.self().getId()) || !java.util.Set.of("IN_PROGRESS","REVIEW").contains(newStatus)
+                    || task.getStatus()==Task.TaskStatus.DONE || task.getStatus()==Task.TaskStatus.CANCELLED) forbidden();
+            }
+            changeStatus(task,newStatus);
             return ResponseEntity.ok(taskRepository.save(task));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -182,9 +185,13 @@ public class TaskController {
             return ResponseEntity.badRequest().body(Map.of("error", "progress phải từ 0 đến 100"));
 
         return taskRepository.findById(id).map(task -> {
+            read(task);
+            if(access.user().getRole()==com.example.attendance.entity.UserRole.CHUYEN_VIEN &&
+                (task.getAssignee()==null || !task.getAssignee().getId().equals(access.self().getId()))) forbidden();
+            if(task.getStatus()==Task.TaskStatus.DONE || task.getStatus()==Task.TaskStatus.CANCELLED)
+                throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Công việc đã kết thúc");
             task.setProgress(progress);
-            if (progress == 100 && task.getCompletedAt() == null)
-                task.setCompletedAt(LocalDateTime.now());
+            if(progress==100) changeStatus(task,"REVIEW");
             return ResponseEntity.ok(taskRepository.save(task));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -192,7 +199,9 @@ public class TaskController {
     /** DELETE /api/tasks/{id} – Soft delete: chuyển sang CANCELLED thay vì xóa khỏi DB */
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
+        manager();
         return taskRepository.findById(id).map(task -> {
+            read(task);
             task.setStatus(Task.TaskStatus.CANCELLED);
             taskRepository.save(task);
             return ResponseEntity.ok(Map.of("message", "Đã hủy công việc (dữ liệu vẫn được lưu)"));
@@ -202,6 +211,7 @@ public class TaskController {
     /** DELETE /api/tasks/{id}/hard – Xóa hoàn toàn khỏi DB (chỉ dùng khi thực sự cần) */
     @DeleteMapping("/{id}/hard")
     public ResponseEntity<?> hardDelete(@PathVariable Long id) {
+        access.admin();
         return taskRepository.findById(id).map(task -> {
             taskRepository.delete(task);
             return ResponseEntity.ok(Map.of("message", "Đã xóa hoàn toàn task"));
@@ -213,6 +223,7 @@ public class TaskController {
     /** GET /api/tasks/stats  –  Thống kê số lượng theo trạng thái */
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Long>> getStats() {
+        access.admin();
         return ResponseEntity.ok(Map.of(
             "total",       taskRepository.count(),
             "new",         taskRepository.countByStatus(Task.TaskStatus.NEW),
@@ -228,6 +239,7 @@ public class TaskController {
     /** GET /api/tasks/{id}/comments */
     @GetMapping("/{id}/comments")
     public ResponseEntity<List<TaskComment>> getComments(@PathVariable Long id) {
+        read(taskRepository.findById(id).orElseThrow());
         return ResponseEntity.ok(taskCommentRepository.findByTaskIdOrderByCreatedAtDesc(id));
     }
 
@@ -240,7 +252,8 @@ public class TaskController {
             return ResponseEntity.badRequest().body(Map.of("error", "Nội dung bình luận không được để trống"));
 
         var task   = taskRepository.findById(id).orElse(null);
-        var author = req.authorId() != null ? employeeRepository.findById(req.authorId()).orElse(null) : null;
+        var author = access.self();
+        if(task!=null) read(task);
 
         if (task == null)   return ResponseEntity.notFound().build();
         if (author == null) return ResponseEntity.badRequest().body(Map.of("error", "Không tìm thấy người bình luận"));
@@ -259,9 +272,37 @@ public class TaskController {
             @PathVariable Long taskId,
             @PathVariable Long commentId) {
         return taskCommentRepository.findById(commentId).map(c -> {
+            if(!c.getTask().getId().equals(taskId)) forbidden();
+            if(access.user().getRole()!=com.example.attendance.entity.UserRole.ADMIN && !c.getAuthor().getId().equals(access.self().getId())) forbidden();
             taskCommentRepository.delete(c);
             return ResponseEntity.ok(Map.of("message", "Đã xóa bình luận"));
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    private void forbidden() { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Không có quyền thực hiện với công việc này"); }
+    private void manager() { if(access.user().getRole()==com.example.attendance.entity.UserRole.CHUYEN_VIEN) forbidden(); }
+    private boolean canRead(Task t) {
+        return access.user().getRole()==com.example.attendance.entity.UserRole.ADMIN || t.getAssignee()!=null && access.canRead(t.getAssignee()) || t.getCreator()!=null && access.canRead(t.getCreator());
+    }
+    private void read(Task t) { if(!canRead(t)) forbidden(); }
+    private void validateAssignment(TaskRequest r) {
+        if(r.progress()!=null && (r.progress()<0 || r.progress()>100)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Tiến độ 0–100");
+        if(r.assigneeId()!=null) access.read(employeeRepository.findById(r.assigneeId()).orElseThrow());
+        if(access.user().getRole()!=com.example.attendance.entity.UserRole.ADMIN) {
+            var own=access.self();
+            if(r.creatorId()!=null && !own.getId().equals(r.creatorId())) forbidden();
+            if(r.departmentId()!=null && (own.getDepartment()==null || !own.getDepartment().getId().equals(r.departmentId()))) forbidden();
+        }
+    }
+    private void changeStatus(Task task,String value) {
+        Task.TaskStatus next;
+        try { next=Task.TaskStatus.valueOf(value); } catch(Exception ex) {throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Trạng thái không hợp lệ");}
+        if(next==Task.TaskStatus.DONE) {
+            manager();
+            if(task.getStatus()!=Task.TaskStatus.DONE) task.setCompletedAt(LocalDateTime.now());
+            task.setProgress(100);
+        } else task.setCompletedAt(null);
+        task.setStatus(next);
     }
 
     //  Helper

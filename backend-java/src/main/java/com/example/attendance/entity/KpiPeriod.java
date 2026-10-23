@@ -36,7 +36,7 @@ public class KpiPeriod {
     private LocalDateTime createdAt;
 
     @OneToMany(mappedBy = "period", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
-    @JsonIgnoreProperties("period")
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private List<KpiScore> scores = new ArrayList<>();
 
     @PrePersist

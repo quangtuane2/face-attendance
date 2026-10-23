@@ -25,6 +25,8 @@ import com.example.attendance.service.AiProxyService;
 @RestController
 @RequestMapping("/api/employees")
 public class EmployeeController {
+    @Autowired private com.example.attendance.service.AccessScope access;
+    @Autowired private com.example.attendance.service.ScheduleService schedules;
 
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private DepartmentRepository departmentRepository;
@@ -35,13 +37,13 @@ public class EmployeeController {
     public ResponseEntity<List<Employee>> getAll(
             @RequestParam(required = false) Long departmentId,
             @RequestParam(required = false) Long shiftId) {
-        return ResponseEntity.ok(employeeRepository.findWithFilters(departmentId, shiftId));
+        return ResponseEntity.ok(employeeRepository.findWithFilters(departmentId, shiftId).stream().filter(access::canRead).toList());
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Employee> getById(@PathVariable Long id) {
         return employeeRepository.findById(id)
-                .map(ResponseEntity::ok)
+                .map(e -> { access.read(e); return ResponseEntity.ok(e); })
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -63,13 +65,15 @@ public class EmployeeController {
         String email,
         String phone,
         DeptRef department,
-        ShiftRef shift
+        ShiftRef shift,
+        String workArea
     ) {}
     record DeptRef(Long id) {}
     record ShiftRef(Long id) {}
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody EmployeeRequest req) {
+        checkDepartment(req.department());
         // Tự động sinh mã nếu không cung cấp hoặc trống
         String code = (req.employeeCode() == null || req.employeeCode().isBlank())
             ? generateNextEmployeeCode()
@@ -88,6 +92,7 @@ public class EmployeeController {
         }
 
         Employee emp = new Employee();
+        emp.setWorkArea(nullIfBlank(req.workArea()));
         emp.setEmployeeCode(code);
         emp.setFullName(req.fullName().trim());
         emp.setEmail(nullIfBlank(req.email()));
@@ -111,11 +116,15 @@ public class EmployeeController {
         return ResponseEntity.ok(saved);
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody EmployeeRequest req) {
-        return employeeRepository.findById(id).map(emp -> {
+        checkDepartment(req.department());
+        return employeeRepository.lockById(id).map(emp -> {
+            access.read(emp);
             if (req.fullName() != null && !req.fullName().isBlank())
                 emp.setFullName(req.fullName().trim());
+            emp.setWorkArea(nullIfBlank(req.workArea()));
             emp.setEmail(nullIfBlank(req.email()));
             emp.setPhone(nullIfBlank(req.phone()));
 
@@ -127,13 +136,9 @@ public class EmployeeController {
                 emp.setDepartment(null);
             }
 
-            // Resolve Shift
-            if (req.shift() != null && req.shift().id() != null) {
-                shiftRepository.findById(req.shift().id())
-                    .ifPresent(emp::setShift);
-            } else {
-                emp.setShift(null);
-            }
+            com.example.attendance.entity.Shift nextShift = req.shift()==null || req.shift().id()==null ? null : shiftRepository.findById(req.shift().id()).orElseThrow();
+            if (!java.util.Objects.equals(emp.getShift()==null?null:emp.getShift().getId(),nextShift==null?null:nextShift.getId())) schedules.change(emp,nextShift);
+            emp.setShift(nextShift);
 
             return ResponseEntity.ok(employeeRepository.save(emp));
         }).orElse(ResponseEntity.notFound().build());
@@ -142,9 +147,11 @@ public class EmployeeController {
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
         return employeeRepository.findById(id).map(emp -> {
+            access.read(emp);
             // Xóa face embedding trong Python AI service
             aiProxyService.deleteFace(id.toString());
-            employeeRepository.delete(emp);
+            emp.setActive(false);
+            employeeRepository.save(emp);
             return ResponseEntity.ok(Map.of("message", "Đã xóa nhân viên thành công"));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -154,6 +161,7 @@ public class EmployeeController {
             @PathVariable Long id,
             @RequestParam("image") MultipartFile imageFile) {
         return employeeRepository.findById(id).map(emp -> {
+            access.read(emp);
             try {
                 byte[] imageBytes = imageFile.getBytes();
                 @SuppressWarnings("unchecked")
@@ -182,6 +190,15 @@ public class EmployeeController {
     @GetMapping("/next-code")
     public ResponseEntity<Map<String, String>> getNextCode() {
         return ResponseEntity.ok(Map.of("code", generateNextEmployeeCode()));
+    }
+
+    private void checkDepartment(DeptRef ref) {
+        var u=access.user();
+        if(u.getRole()!=com.example.attendance.entity.UserRole.ADMIN &&
+            (u.getEmployee()==null || u.getEmployee().getDepartment()==null || ref==null || !u.getEmployee().getDepartment().getId().equals(ref.id())))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Chỉ quản lý nhân sự trong phòng của bạn");
+        if(ref!=null && ref.id()!=null && departmentRepository.findById(ref.id()).filter(d->!Boolean.TRUE.equals(d.getArchived())).isEmpty())
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,"Phòng ban không còn hoạt động");
     }
 
     /** Convert chuỗi rỗng hoặc chỉ khoảng trắng thành null (tránh UNIQUE constraint với "") */

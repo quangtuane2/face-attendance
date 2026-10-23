@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -28,24 +29,24 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-card card animate-glow" style={{ border: '1px solid var(--border)' }}>
+      <div className="login-card card" style={{ border: '1px solid var(--border)' }}>
         {/* Logo */}
         <div className="text-center mb-6">
           <div style={{
             width: 64, height: 64, borderRadius: 16,
-            background: 'linear-gradient(135deg, var(--accent), #8b5cf6)',
+            background: 'var(--accent)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: '2rem', margin: '0 auto 1rem',
-            boxShadow: '0 0 30px var(--accent-glow)'
-          }}>👁️</div>
-          <h1 className="page-title" style={{ fontSize: '1.75rem' }}>FaceAttend</h1>
-          <p className="text-muted text-sm mt-1">Hệ thống chấm công nhận diện khuôn mặt</p>
+            color: '#fff'
+          }}><AppIcon symbol="👁️" /></div>
+          <h1 className="page-title" style={{ fontSize: '1.75rem' }}>CQ Quản lý</h1>
+          <p className="text-muted text-sm mt-1">Đăng nhập vào không gian làm việc của bạn</p>
         </div>
 
         {/* Form */}
         <form onSubmit={handleLogin} className="flex flex-col gap-4">
           <div className="form-group">
-            <label className="form-label">👤 Tên đăng nhập</label>
+            <label htmlFor="login-username" className="form-label"><AppIcon symbol="👤" /> Tên đăng nhập</label>
             <input
               id="login-username"
               className="form-input"
@@ -56,7 +57,7 @@ export default function LoginPage() {
             />
           </div>
           <div className="form-group">
-            <label className="form-label">🔒 Mật khẩu</label>
+            <label htmlFor="login-password" className="form-label"><AppIcon symbol="🔒" /> Mật khẩu</label>
             <input
               id="login-password"
               type="password"
@@ -68,13 +69,10 @@ export default function LoginPage() {
             />
           </div>
           <button id="login-submit" type="submit" className="btn btn-primary btn-lg w-full mt-2" disabled={loading}>
-            {loading ? <><span className="loading-spinner" /> Đang đăng nhập...</> : '🚀 Đăng nhập'}
+            {loading ? <><span className="loading-spinner" /> Đang đăng nhập...</> : "Đăng nhập"}
           </button>
         </form>
 
-        <p className="text-center text-xs text-muted mt-4">
-          Mặc định: admin / Admin@123
-        </p>
       </div>
     </div>
   )

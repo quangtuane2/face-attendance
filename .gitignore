@@ -58,6 +58,8 @@ yarn-debug.log*
 yarn-error.log*
 
 # Misc
+/.playwright-cli/
+/output/playwright/
 *.tmp
 *.bak
 *.swp

@@ -1,3 +1,5 @@
+import Modal from '../components/Modal'
+import AppIcon from '../components/AppIcon'
 import { useEffect, useState } from 'react'
 import { userApi, employeeApi } from '../services/api'
 
@@ -12,14 +14,14 @@ interface UserAccount {
 }
 
 const ROLE_MAP = {
-  ADMIN:        { label: 'Quản trị viên', color: '#7c3aed', bg: '#ede9fe' },
+  ADMIN:        { label: 'Quản trị viên', color: '#0f766e', bg: '#f0fdfa' },
   TRUONG_PHONG: { label: 'Trưởng phòng',  color: '#0369a1', bg: '#e0f2fe' },
   PHO_PHONG:    { label: 'Phó phòng',     color: '#0891b2', bg: '#cffafe' },
   CHUYEN_VIEN:  { label: 'Chuyên viên',   color: '#059669', bg: '#d1fae5' },
 }
 
 const emptyForm = () => ({
-  username: '', password: '', fullName: '', role: 'EMPLOYEE',
+  username: '', password: '', fullName: '', role: 'CHUYEN_VIEN',
   employeeId: '', active: true,
 })
 
@@ -124,11 +126,11 @@ export default function UsersPage() {
   }
 
   return (
-    <div style={{ padding: 24 }}>
+    <div className="workflow-page users-page">
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 24, flexWrap: 'wrap' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>🔐 Quản lý Tài khoản</h1>
+          <h1 className="page-title">Quản lý tài khoản</h1>
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: 13 }}>
             Tạo và quản lý tài khoản đăng nhập cho cán bộ, nhân viên
           </p>
@@ -145,16 +147,16 @@ export default function UsersPage() {
           borderRadius: 12, padding: '14px 18px', marginBottom: 20,
         }}>
           <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 10, color: '#92400e' }}>
-            ⚠️ {empWithoutAccount.length} nhân viên chưa có tài khoản đăng nhập:
+            <AppIcon symbol="⚠️" /> {empWithoutAccount.length} nhân viên chưa có tài khoản đăng nhập:
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {empWithoutAccount.map(e => (
-              <button key={e.id}
+              <button aria-label="Thao tác" key={e.id}
                 className="btn btn-secondary"
                 style={{ fontSize: 12, padding: '4px 10px', borderColor: '#d97706', color: '#92400e' }}
                 onClick={() => openQuick(e)}
               >
-                👤 {e.fullName} ({e.employeeCode}) → Tạo acc
+                <AppIcon symbol="👤" /> {e.fullName} ({e.employeeCode}) → Tạo acc
               </button>
             ))}
           </div>
@@ -163,7 +165,7 @@ export default function UsersPage() {
 
       {/* Bảng tài khoản */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}>⏳ Đang tải...</div>
+        <div style={{ textAlign: 'center', padding: 60, color: 'var(--text-muted)' }}><AppIcon symbol="⏳" /> Đang tải...</div>
       ) : (
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -194,7 +196,7 @@ export default function UsersPage() {
                     </td>
                     <td style={{ padding: '10px 14px', fontSize: 13, color: 'var(--text-muted)' }}>
                       {u.employee
-                        ? <span>👤 {u.employee.fullName} <span style={{ fontFamily: 'monospace', fontSize: 11 }}>({u.employee.employeeCode})</span></span>
+                        ? <span><AppIcon symbol="👤" /> {u.employee.fullName} <span style={{ fontFamily: 'monospace', fontSize: 11 }}>({u.employee.employeeCode})</span></span>
                         : <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>—</span>
                       }
                     </td>
@@ -207,7 +209,7 @@ export default function UsersPage() {
                           color: u.active ? '#059669' : '#dc2626',
                         }}
                       >
-                        {u.active ? '✅ Hoạt động' : '🔴 Tắt'}
+                        {u.active ? "Hoạt động" : '🔴 Tắt'}
                       </button>
                     </td>
                     <td style={{ padding: '10px 14px', fontSize: 12, color: 'var(--text-muted)' }}>
@@ -215,8 +217,8 @@ export default function UsersPage() {
                     </td>
                     <td style={{ padding: '10px 14px' }}>
                       <div style={{ display: 'flex', gap: 4 }}>
-                        <button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={() => openEdit(u)}>✏️</button>
-                        <button className="btn btn-secondary btn-icon btn-sm" title="Xóa" onClick={() => handleDelete(u.id)}>🗑️</button>
+                        <button className="btn btn-secondary btn-icon btn-sm" title="Sửa" onClick={() => openEdit(u)}><AppIcon symbol="✏️" /></button>
+                        <button className="btn btn-secondary btn-icon btn-sm" title="Xóa" onClick={() => handleDelete(u.id)}><AppIcon symbol="🗑️" /></button>
                       </div>
                     </td>
                   </tr>
@@ -234,45 +236,36 @@ export default function UsersPage() {
 
       {/* ══ MODAL TẠO / SỬA TÀI KHOẢN ══ */}
       {showModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 1000,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-        }}>
-          <div style={{
-            background: 'var(--surface)', borderRadius: 16, padding: '28px 32px',
-            width: '100%', maxWidth: 480,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-          }}>
-            <h2 style={{ margin: '0 0 20px', fontSize: 18, fontWeight: 700 }}>
-              {editUser ? '✏️ Chỉnh sửa tài khoản' : '➕ Tạo tài khoản mới'}
-            </h2>
+        <Modal title={<>
+              {editUser ? "Chỉnh sửa tài khoản" : "Tạo tài khoản mới"}
+            </>} onClose={() => setShowModal(false)}>
+
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div>
-                <label className="form-label">Username <span style={{ color: '#dc2626' }}>*</span></label>
-                <input className="form-control" placeholder="vd: nv001"
+                <label htmlFor="userspage-field-1" className="form-label">Username <span style={{ color: '#dc2626' }}>*</span></label>
+                <input id="userspage-field-1" className="form-control" placeholder="vd: nv001"
                   value={form.username} disabled={!!editUser}
                   onChange={e => setForm({ ...form, username: e.target.value })} />
               </div>
 
               <div>
-                <label className="form-label">
+                <label htmlFor="userspage-field-2" className="form-label">
                   {editUser ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu *'}
                 </label>
-                <input className="form-control" type="password" placeholder="Tối thiểu 6 ký tự"
+                <input id="userspage-field-2" className="form-control" type="password" placeholder="Tối thiểu 6 ký tự"
                   value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} />
               </div>
 
               <div>
-                <label className="form-label">Họ tên</label>
-                <input className="form-control" placeholder="Tên hiển thị"
+                <label htmlFor="userspage-field-3" className="form-label">Họ tên</label>
+                <input id="userspage-field-3" className="form-control" placeholder="Tên hiển thị"
                   value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} />
               </div>
 
               <div>
-                <label className="form-label">Vai trò</label>
-                <select className="form-control" value={form.role}
+                <label htmlFor="userspage-field-4" className="form-label">Vai trò</label>
+                <select id="userspage-field-4" className="form-control" value={form.role}
                   onChange={e => setForm({ ...form, role: e.target.value })}>
                   <option value="CHUYEN_VIEN">Chuyên viên</option>
                   <option value="TRUONG_PHONG">Trưởng phòng</option>
@@ -281,10 +274,10 @@ export default function UsersPage() {
                 </select>
               </div>
 
-              {form.role === 'EMPLOYEE' && (
+              {form.role !== 'ADMIN' && (
                 <div>
-                  <label className="form-label">Liên kết nhân viên</label>
-                  <select className="form-control" value={form.employeeId}
+                  <label htmlFor="userspage-field-5" className="form-label">Liên kết nhân viên</label>
+                  <select id="userspage-field-5" className="form-control" value={form.employeeId}
                     onChange={e => setForm({ ...form, employeeId: e.target.value })}>
                     <option value="">— Chọn nhân viên —</option>
                     {employees.map(e => (
@@ -303,26 +296,16 @@ export default function UsersPage() {
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 24 }}>
               <button className="btn btn-secondary" onClick={() => setShowModal(false)} disabled={saving}>Hủy</button>
               <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-                {saving ? '⏳ Đang lưu...' : (editUser ? '💾 Cập nhật' : '✅ Tạo tài khoản')}
+                {saving ? "Đang lưu..." : (editUser ? "Cập nhật" : "Tạo tài khoản")}
               </button>
             </div>
-          </div>
-        </div>
+          </Modal>
       )}
 
       {/* ══ MODAL TẠO NHANH ══ */}
       {showQuickModal && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 1000,
-          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
-        }}>
-          <div style={{
-            background: 'var(--surface)', borderRadius: 16, padding: '28px 32px',
-            width: '100%', maxWidth: 420,
-            boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-          }}>
-            <h2 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 700 }}>⚡ Tạo nhanh tài khoản</h2>
+        <Modal title={<><AppIcon symbol="⚡" /> Tạo nhanh tài khoản</>} onClose={() => setShowQuickModal(false)}>
+
             <p style={{ margin: '0 0 20px', color: 'var(--text-muted)', fontSize: 13 }}>
               {employees.find(e => e.id === quickEmpId)?.fullName}
             </p>
@@ -330,18 +313,18 @@ export default function UsersPage() {
             {!quickResult ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                 <div>
-                  <label className="form-label">Username</label>
-                  <input className="form-control" value={quickUsername}
+                  <label htmlFor="userspage-field-6" className="form-label">Username</label>
+                  <input id="userspage-field-6" className="form-control" value={quickUsername}
                     onChange={e => setQuickUsername(e.target.value)} />
                 </div>
                 <div>
-                  <label className="form-label">Mật khẩu mặc định</label>
-                  <input className="form-control" value={quickPassword}
+                  <label htmlFor="userspage-field-7" className="form-label">Mật khẩu mặc định</label>
+                  <input id="userspage-field-7" className="form-control" value={quickPassword}
                     onChange={e => setQuickPassword(e.target.value)} />
                 </div>
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
                   <button className="btn btn-secondary" onClick={() => setShowQuickModal(false)}>Hủy</button>
-                  <button className="btn btn-primary" onClick={handleQuickCreate}>✅ Tạo ngay</button>
+                  <button className="btn btn-primary" onClick={handleQuickCreate}><AppIcon symbol="✅" /> Tạo ngay</button>
                 </div>
               </div>
             ) : (
@@ -351,13 +334,13 @@ export default function UsersPage() {
                   background: '#d1fae5', border: '1px solid #6ee7b7',
                   borderRadius: 10, padding: 16, marginBottom: 16,
                 }}>
-                  <div style={{ fontWeight: 700, color: '#065f46', marginBottom: 8 }}>✅ Tạo thành công!</div>
+                  <div style={{ fontWeight: 700, color: '#065f46', marginBottom: 8 }}><AppIcon symbol="✅" /> Tạo thành công!</div>
                   <div style={{ fontSize: 13 }}>
-                    <div>👤 <strong>Username:</strong> <code style={{ background: '#f0fdf4', padding: '2px 6px', borderRadius: 4 }}>{quickResult.username}</code></div>
+                    <div><AppIcon symbol="👤" /> <strong>Username:</strong> <code style={{ background: '#f0fdf4', padding: '2px 6px', borderRadius: 4 }}>{quickResult.username}</code></div>
                     <div style={{ marginTop: 6 }}>🔑 <strong>Password:</strong> <code style={{ background: '#f0fdf4', padding: '2px 6px', borderRadius: 4 }}>{quickResult.password}</code></div>
                   </div>
                   <div style={{ fontSize: 12, color: '#065f46', marginTop: 8 }}>
-                    📋 Thông báo thông tin đăng nhập này cho nhân viên
+                    <AppIcon symbol="📋" /> Thông báo thông tin đăng nhập này cho nhân viên
                   </div>
                 </div>
                 <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => setShowQuickModal(false)}>
@@ -365,8 +348,7 @@ export default function UsersPage() {
                 </button>
               </div>
             )}
-          </div>
-        </div>
+          </Modal>
       )}
     </div>
   )

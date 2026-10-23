@@ -38,6 +38,13 @@ public class Shift {
     @PrePersist
     protected void onCreate() { this.createdAt = LocalDateTime.now(); }
 
+    private LocalTime breakStart;
+    private LocalTime breakEnd;
+    public LocalTime getBreakStart() { return breakStart; }
+    public void setBreakStart(LocalTime value) { breakStart=value; }
+    public LocalTime getBreakEnd() { return breakEnd; }
+    public void setBreakEnd(LocalTime value) { breakEnd=value; }
+
     // ── Getters & Setters ─────────────────────────────────────
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
