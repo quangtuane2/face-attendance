@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Face Attendance",
+    "slug": "face-attendance-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1a1a2e"
+    },
+    "android": {
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ]
+    },
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "Dùng camera để chấm công bằng nhận diện khuôn mặt",
+        "NSLocationWhenInUseUsageDescription": "Xác minh vị trí trong bán kính công ty khi chấm công"
+      }
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép ứng dụng sử dụng camera để nhận diện khuôn mặt"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Xác minh vị trí khi chấm công"
+        }
+      ]
+    ]
+  }
+}
