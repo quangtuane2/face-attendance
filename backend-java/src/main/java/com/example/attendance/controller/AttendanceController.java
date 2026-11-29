@@ -2,6 +2,7 @@ package com.example.attendance.controller;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,18 @@ public class AttendanceController {
             return ResponseEntity.internalServerError()
                     .body(Map.of("success", false, "message", e.getMessage()));
         }
+    }
+
+    /**
+     * Mobile chấm công — bắt buộc JWT; vị trí và danh tính được kiểm tra ở server.
+     */
+    @PostMapping("/mobile-check-in")
+    public ResponseEntity<Map<String, Object>> mobileCheckIn(
+            @RequestParam("image") MultipartFile imageFile,
+            @RequestParam("latitude") double latitude,
+            @RequestParam("longitude") double longitude) throws IOException {
+        return ResponseEntity.ok(attendanceService.processMobileCheckIn(
+                imageFile.getBytes(), latitude, longitude));
     }
 
     /**

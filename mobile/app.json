@@ -2,15 +2,11 @@
   "expo": {
     "name": "Face Attendance",
     "slug": "face-attendance-mobile",
+    "scheme": "faceattendance",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#1a1a2e"
-    },
     "android": {
       "permissions": [
         "CAMERA",
@@ -25,6 +21,15 @@
       }
     },
     "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#1a1a2e"
+        }
+      ],
       [
         "expo-camera",
         {
@@ -34,9 +39,10 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Xác minh vị trí khi chấm công"
+          "locationWhenInUsePermission": "Xác minh vị trí khi chấm công"
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

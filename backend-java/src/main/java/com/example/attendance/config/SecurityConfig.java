@@ -53,6 +53,7 @@ public class SecurityConfig {
                 .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                 // Public endpoints
                 .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/attendance/mobile-check-in").authenticated()
                 .requestMatchers("/api/attendance/check-in").permitAll()
                 // WebSocket STOMP handshake (SockJS)
                 .requestMatchers("/ws/**").permitAll()

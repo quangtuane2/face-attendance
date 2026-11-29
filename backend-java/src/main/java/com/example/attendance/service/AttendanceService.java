@@ -13,9 +13,12 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.example.attendance.entity.AttendanceLog;
 import com.example.attendance.entity.AttendanceStatus;
@@ -36,6 +39,10 @@ public class AttendanceService {
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private AttendanceLogRepository attendanceLogRepository;
 
+    @Value("${attendance.mobile.geo.latitude:10.7769}") private double mobileOfficeLatitude;
+    @Value("${attendance.mobile.geo.longitude:106.7009}") private double mobileOfficeLongitude;
+    @Value("${attendance.mobile.geo.radius-meters:200}") private double mobileGeofenceRadiusMeters;
+
     /**
      * Xử lý chấm công từ webcam:
      * 1. Gọi Python AI nhận diện khuôn mặt
@@ -45,6 +52,21 @@ public class AttendanceService {
      */
     @Transactional
     public Map<String, Object> processCheckIn(byte[] imageBytes) {
+        return processCheckIn(imageBytes, null);
+    }
+
+    /** Mobile chấm công yêu cầu vị trí hợp lệ và khuôn mặt của chính tài khoản đang đăng nhập. */
+    @Transactional
+    public Map<String, Object> processMobileCheckIn(byte[] imageBytes, double latitude, double longitude) {
+        Employee currentEmployee = access.self();
+        if (!Boolean.TRUE.equals(currentEmployee.getActive())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Hồ sơ nhân viên đã bị vô hiệu hóa");
+        }
+        validateMobileLocation(latitude, longitude);
+        return processCheckIn(imageBytes, currentEmployee.getId());
+    }
+
+    private Map<String, Object> processCheckIn(byte[] imageBytes, Long requiredEmployeeId) {
         // Bước 1: Gọi Python AI nhận diện
         Map<String, Object> aiResult = aiProxyService.recognizeFace(imageBytes, "frame.jpg");
 
@@ -60,6 +82,9 @@ public class AttendanceService {
         // Bước 2: Tìm nhân viên
         String employeeIdStr = (String) aiResult.get("employee_id");
         Long employeeId = Long.parseLong(employeeIdStr);
+        if (requiredEmployeeId != null && !requiredEmployeeId.equals(employeeId)) {
+            return Map.of("success", false, "message", "Khuôn mặt không khớp với tài khoản đang đăng nhập");
+        }
         Optional<Employee> empOpt = employeeRepository.findById(employeeId);
 
         if (empOpt.isEmpty() || !empOpt.get().getActive()) {
@@ -133,6 +158,28 @@ public class AttendanceService {
             "employee", buildEmployeeInfo(employee),
             "message", buildSuccessMessage(employee, checkType, status, now)
         );
+    }
+
+    private void validateMobileLocation(double latitude, double longitude) {
+        if (!Double.isFinite(latitude) || !Double.isFinite(longitude)
+                || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tọa độ GPS không hợp lệ");
+        }
+
+        double earthRadiusMeters = 6_371_000;
+        double latitudeDelta = Math.toRadians(latitude - mobileOfficeLatitude);
+        double longitudeDelta = Math.toRadians(longitude - mobileOfficeLongitude);
+        double a = Math.sin(latitudeDelta / 2) * Math.sin(latitudeDelta / 2)
+                + Math.cos(Math.toRadians(mobileOfficeLatitude))
+                * Math.cos(Math.toRadians(latitude))
+                * Math.sin(longitudeDelta / 2) * Math.sin(longitudeDelta / 2);
+        double distanceMeters = earthRadiusMeters * 2
+                * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+        if (distanceMeters > mobileGeofenceRadiusMeters) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Bạn đang ngoài khu vực chấm công cho phép (" + Math.round(distanceMeters) + "m)");
+        }
     }
 
     private AttendanceStatus calculateStatus(Employee employee, CheckType checkType, LocalDateTime now) {
