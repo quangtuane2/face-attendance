@@ -65,8 +65,11 @@ export default function ProfileScreen() {
   const roleLabel: Record<string, string> = {
     ADMIN: '👑 Quản trị viên',
     TRUONG_PHONG: '🏢 Trưởng phòng',
+    PHO_PHONG: '🏢 Phó phòng',
     CHUYEN_VIEN: '👷 Chuyên viên',
   };
+
+  const formatShiftTime = (t?: string) => (t ? t.slice(0, 5) : '--:--');
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 40 }}>
@@ -90,6 +93,28 @@ export default function ProfileScreen() {
         )}
       </View>
 
+      {/* Tiện ích cá nhân */}
+      <View style={styles.quickRow}>
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => router.push('/meetings')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.quickIcon}>📅</Text>
+          <Text style={styles.quickTitle}>Lịch họp</Text>
+          <Text style={styles.quickSub}>Xem & xác nhận</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.quickCard}
+          onPress={() => router.push('/kpi')}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.quickIcon}>📊</Text>
+          <Text style={styles.quickTitle}>Điểm KPI</Text>
+          <Text style={styles.quickSub}>Kết quả theo kỳ</Text>
+        </TouchableOpacity>
+      </View>
+
       {/* Thông tin nhân viên */}
       {employee && (
         <View style={styles.card}>
@@ -103,7 +128,7 @@ export default function ProfileScreen() {
             label="Ca làm việc"
             value={
               employee.shift
-                ? `${employee.shift.name} (${employee.shift.startTime} – ${employee.shift.endTime})`
+                ? `${employee.shift.name} (${formatShiftTime(employee.shift.checkInTime)} – ${formatShiftTime(employee.shift.checkOutTime)})`
                 : undefined
             }
           />
@@ -143,6 +168,18 @@ const styles = StyleSheet.create({
     paddingVertical: 5, marginTop: 10,
   },
   faceBadgeText: { color: '#86efac', fontSize: 13, fontWeight: '600' },
+  quickRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+  quickCard: {
+    flex: 1,
+    backgroundColor: '#1e293b',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  quickIcon: { fontSize: 24, marginBottom: 8 },
+  quickTitle: { color: '#f8fafc', fontSize: 15, fontWeight: '700' },
+  quickSub: { color: '#94a3b8', fontSize: 12, marginTop: 2 },
   card: {
     backgroundColor: '#1e293b', borderRadius: 16, padding: 20, marginBottom: 16,
   },

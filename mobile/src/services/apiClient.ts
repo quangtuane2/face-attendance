@@ -39,4 +39,16 @@ export const getUser = async () => {
 
 export const removeUser = () => SecureStore.deleteItemAsync(USER_KEY);
 
+/** Trích xuất thông báo lỗi dễ hiểu từ response Axios hoặc Error. */
+export function getErrorMessage(err: any, fallback = 'Đã xảy ra lỗi. Thử lại sau.'): string {
+  const data = err?.response?.data;
+  if (typeof data === 'string' && data.trim()) return data;
+  if (data?.message) return data.message;
+  if (data?.error) return data.error;
+  if (err?.message?.toLowerCase().includes('network')) {
+    return 'Không kết nối được server. Kiểm tra mạng hoặc backend.';
+  }
+  return err?.message || fallback;
+}
+
 export default apiClient;

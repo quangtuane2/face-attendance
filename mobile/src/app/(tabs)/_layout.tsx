@@ -33,9 +33,10 @@ export default function EmployeeTabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { backgroundColor: '#1e293b', borderTopColor: '#334155', height: 60, paddingBottom: 8 },
+        tabBarStyle: { backgroundColor: '#1e293b', borderTopColor: '#334155', height: 62, paddingBottom: 8 },
         tabBarActiveTintColor: '#6366f1',
         tabBarInactiveTintColor: '#64748b',
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}
     >
       <Tabs.Screen
@@ -52,7 +53,25 @@ export default function EmployeeTabsLayout() {
         options={{
           title: 'Lịch sử',
           tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons name={focused ? 'list' : 'list-outline'} size={size} color={typeof color === 'string' ? color : '#64748b'} />
+            <Ionicons name={focused ? 'time' : 'time-outline'} size={size} color={typeof color === 'string' ? color : '#64748b'} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="leaves"
+        options={{
+          title: 'Nghỉ phép',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={typeof color === 'string' ? color : '#64748b'} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="tasks"
+        options={{
+          title: 'Công việc',
+          tabBarIcon: ({ focused, color, size }) => (
+            <Ionicons name={focused ? 'checkbox' : 'checkbox-outline'} size={size} color={typeof color === 'string' ? color : '#64748b'} />
           ),
         }}
       />
